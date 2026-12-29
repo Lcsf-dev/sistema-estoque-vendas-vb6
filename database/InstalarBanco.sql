@@ -8,3 +8,4 @@
 :r "database\migracoes\004_IntegrarServicoExistente.sql"
 :r "database\migracoes\005_AuditoriaCadastros.sql"
 :r "database\migracoes\006_PainelRelatorios.sql"
+:r "database\migracoes\007_Confiabilidade.sql"

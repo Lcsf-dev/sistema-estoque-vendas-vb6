@@ -2,19 +2,20 @@ param(
     [Parameter(Mandatory=$true)][string]$ArquivoBackup,
     [string]$Servidor='.\SQLEXPRESS',
     [string]$BancoDestino=('SEV_Recuperado_'+(Get-Date -Format 'yyyyMMdd_HHmmss')),
-    [string]$OrigemEsperada='SEV_DB',
+    [string]$OrigemEsperada='SEV_DB_1.3',
     [switch]$SubstituirPrincipal
 )
 $ErrorActionPreference='Stop'
-if($BancoDestino -notmatch '^SEV_[A-Za-z0-9_]{1,90}$'){throw 'Nome de destino inválido.'}
-if($OrigemEsperada -notmatch '^SEV_[A-Za-z0-9_]{1,90}$'){throw 'Nome de origem inválido.'}
-if($SubstituirPrincipal -and ($BancoDestino -ne 'SEV_DB' -or $OrigemEsperada -ne 'SEV_DB')){throw 'Substituição permitida somente de SEV_DB por um backup de SEV_DB.'}
-if($BancoDestino -eq 'SEV_DB' -and !$SubstituirPrincipal){throw 'Para substituir SEV_DB, use -SubstituirPrincipal. A operação pedirá confirmação e criará um backup preventivo.'}
+if($BancoDestino -notmatch '^SEV_[A-Za-z0-9_]{1,90}$' -and $BancoDestino -notin 'SEV_DB_1.1','SEV_DB_1.2','SEV_DB_1.3'){throw 'Nome de destino inválido.'}
+if($OrigemEsperada -notmatch '^SEV_[A-Za-z0-9_]{1,90}(?:\.[0-9])?$'){throw 'Nome de origem inválido.'}
+if($SubstituirPrincipal -and ($BancoDestino -notin 'SEV_DB','SEV_DB_1.3' -or $OrigemEsperada -ne $BancoDestino)){throw 'A substituição exige backup do mesmo banco principal.'}
+if(($BancoDestino -in 'SEV_DB','SEV_DB_1.3') -and !$SubstituirPrincipal){throw 'Para substituir o banco principal, use -SubstituirPrincipal. A operação pedirá confirmação e criará um backup preventivo.'}
 if(![System.IO.Path]::IsPathRooted($ArquivoBackup)){throw 'Informe o caminho absoluto do backup, acessível ao serviço SQL Server.'}
 $ArquivoBackup=[System.IO.Path]::GetFullPath($ArquivoBackup)
 $conexao=New-Object System.Data.SqlClient.SqlConnection
 $config=New-Object System.Data.SqlClient.SqlConnectionStringBuilder
-$config['Data Source']=$Servidor;$config['Initial Catalog']='master';$config['Integrated Security']=$true;$config['TrustServerCertificate']=$true
+$config['Data Source']=$Servidor;$config['Initial Catalog']='master';$config['Integrated Security']=$true;$config['Encrypt']=$true
+$config['TrustServerCertificate']=$Servidor -in '.\SQLEXPRESS','localhost\SQLEXPRESS'
 $conexao.ConnectionString=$config.ConnectionString
 $conexao.Open()
 function Literal([string]$valor){return "N'"+$valor.Replace("'","''")+"'"}
@@ -47,14 +48,14 @@ try {
         $movimentos+=('MOVE '+(Literal $arquivo.LogicalName)+' TO '+(Literal $destino))
     }
     if($SubstituirPrincipal){
-        Write-Host 'Feche o SEV em todos os computadores. A restauração substitui os dados atuais pelos dados do backup.'
-        if((Read-Host 'Digite RESTAURAR SEV_DB para confirmar') -cne 'RESTAURAR SEV_DB'){throw 'Restauração cancelada.'}
+        Write-Host "Feche o SEV em todos os computadores. O destino é $BancoDestino."
+        if((Read-Host "Digite RESTAURAR $BancoDestino para confirmar") -cne "RESTAURAR $BancoDestino"){throw 'Restauração cancelada.'}
         if($existe){
-            $preventivo=Join-Path $pastas.Rows[0].Backups ('SEV_DB_antes_restauracao_'+[Guid]::NewGuid().ToString('N')+'.bak')
-            Executar ('BACKUP DATABASE [SEV_DB] TO DISK='+(Literal $preventivo)+' WITH COPY_ONLY,CHECKSUM;')
+            $preventivo=Join-Path $pastas.Rows[0].Backups ($BancoDestino+'_antes_restauracao_'+[Guid]::NewGuid().ToString('N')+'.bak')
+            Executar ("BACKUP DATABASE [$BancoDestino] TO DISK="+(Literal $preventivo)+' WITH COPY_ONLY,CHECKSUM;')
             Executar ('RESTORE VERIFYONLY FROM DISK='+(Literal $preventivo)+' WITH CHECKSUM;')
             Write-Host ('Backup preventivo verificado: '+$preventivo)
-            Executar 'ALTER DATABASE [SEV_DB] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;'
+            Executar "ALTER DATABASE [$BancoDestino] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;"
             $modoExclusivo=$true
         }
     }
@@ -65,9 +66,10 @@ try {
     $modoExclusivo=$false
     Executar "DBCC CHECKDB ([$BancoDestino]) WITH NO_INFOMSGS;"
     Executar "USE [$BancoDestino]; IF OBJECT_ID('dbo.SessoesAplicacao','U') IS NOT NULL DELETE dbo.SessoesAplicacao;"
+    $conexao.ChangeDatabase("master")
     Write-Output "Restauração concluída e integridade verificada: $BancoDestino"
-    if(!$SubstituirPrincipal){Write-Output 'O SEV_DB original foi preservado. Este banco recuperado serve para conferir os dados antes de uma substituição.'}
+    if(!$SubstituirPrincipal){Write-Output 'O banco original foi preservado. Este banco recuperado serve para conferir os dados antes de uma substituição.'}
 } finally {
-    if($modoExclusivo){try{Executar 'ALTER DATABASE [SEV_DB] SET MULTI_USER;'}catch{Write-Warning 'Confira o estado do SEV_DB no SSMS.'}}
+    if($modoExclusivo){try{Executar "ALTER DATABASE [$BancoDestino] SET MULTI_USER;"}catch{Write-Warning "Confira o estado de $BancoDestino no SSMS."}}
     $conexao.Dispose()
 }
