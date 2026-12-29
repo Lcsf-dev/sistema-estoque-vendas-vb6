@@ -1,5 +1,6 @@
 VERSION 5.00
 Begin VB.Form frmEstoque
+   Icon = "frmEstoque.frx":0000
    Caption = "SEV - Entrada e ajuste de estoque"
    ClientWidth = 10300
    ClientHeight = 4600
@@ -14,17 +15,31 @@ Begin VB.Form frmEstoque
       Weight = 400
       Charset = 0
    EndProperty
+   Begin VB.TextBox txtBusca
+      Left = 300
+      Top = 630
+      Width = 2700
+      Height = 360
+      MaxLength = 150
+   End
+   Begin VB.CommandButton cmdPesquisar
+      Left = 3100
+      Top = 630
+      Width = 1800
+      Height = 390
+      Caption = "Pesquisar"
+   End
    Begin VB.Label lblProduto
       Left = 300
       Top = 300
       Width = 9500
       Height = 300
-      Caption = "Produto"
+      Caption = "Nome ou código de barras                                 Produto"
    End
    Begin VB.ComboBox cboProduto
-      Left = 300
+      Left = 5100
       Top = 630
-      Width = 9500
+      Width = 4700
       Height = 360
       Style = 2
       TabIndex = 0
@@ -68,6 +83,8 @@ Begin VB.Form frmEstoque
       Caption = "Motivo obrigatório"
    End
    Begin VB.TextBox txtMotivo
+      MultiLine = -1
+      ScrollBars = 2
       Left = 300
       Top = 2630
       Width = 9500
@@ -77,7 +94,6 @@ Begin VB.Form frmEstoque
       TabIndex = 3
    End
    Begin VB.CommandButton cmdGravar
-      Style = 1
       Left = 300
       Top = 3500
       Width = 2700
@@ -86,7 +102,6 @@ Begin VB.Form frmEstoque
       TabIndex = 4
    End
    Begin VB.CommandButton cmdFechar
-      Style = 1
       Left = 7200
       Top = 3500
       Width = 1900
@@ -102,6 +117,10 @@ Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = False
 Option Explicit
 Private mVisualPronto As Boolean
+Private mInicial As String
+
+Private mSaldo As Double
+Private mSaldoValido As Boolean
 
 Private Sub Form_Load()
     On Error GoTo Falha
@@ -110,15 +129,18 @@ Private Sub Form_Load()
     OrganizarVisual Me
     PopularLista cboProduto, Consultar("dbo.usp_ProdutosListar"), "ProdutoID", "Nome"
     cboTipo.AddItem "Entrada / acréscimo": cboTipo.AddItem "Saída / redução": cboTipo.ListIndex = 0
+    mInicial = EstadoEdicao(Me)
     Exit Sub
 Falha: ExibirErro Err.Description
 End Sub
 Private Sub cmdGravar_Click()
     Dim rs As ADODB.Recordset
     On Error GoTo Falha
+    If Len(Trim$(txtMotivo.Text)) = 0 Then Err.Raise vbObjectError + 320, , "Informe o motivo."
     If MsgBox("Confirmar esta movimentação de estoque?", vbYesNo + vbQuestion, "SEV") <> vbYes Then Exit Sub
     Set rs = Consultar("dbo.usp_EstoqueMovimentar", "@ProdutoID", CodigoLista(cboProduto), "@Tipo", IIf(cboTipo.ListIndex = 0, "E", "S"), "@Quantidade", Inteiro(txtQuantidade.Text, 1), "@Motivo", Trim$(txtMotivo.Text))
-    MsgBox "Movimentação registrada. Saldo: " & Texto(rs.Fields("EstoqueAtual").Value), vbInformation
+    MsgBox "Movimentação registrada. Saldo: " & Texto(rs.Fields("EstoqueAtual").Value), vbInformation, "SEV - Confirmação"
+    mSaldo = CDbl(rs.Fields("EstoqueAtual").Value)
     rs.Close: txtQuantidade.Text = "": txtMotivo.Text = ""
     Exit Sub
 Falha: ExibirErro Err.Description
@@ -130,4 +152,65 @@ End Sub
 
 Private Sub Form_Resize()
     If mVisualPronto And Me.WindowState <> vbMinimized Then OrganizarVisual Me
+End Sub
+
+Private Sub cmdPesquisar_Click()
+    On Error GoTo Falha
+    mSaldoValido = False
+    PopularLista cboProduto, Consultar("dbo.usp_ProdutosListar", "@Busca", Trim$(txtBusca.Text), "@IncluirInativos", False), "ProdutoID", "Nome"
+    AtualizarPrevisao
+    Exit Sub
+Falha: ExibirErro Err.Description
+End Sub
+
+Private Sub cboProduto_Click()
+    Dim rs As ADODB.Recordset
+    On Error GoTo Falha
+    mSaldoValido = False
+    AtualizarPrevisao
+    If cboProduto.ListIndex < 0 Then Exit Sub
+    Set rs = Consultar("dbo.usp_ProdutosObter", "@ID", CodigoLista(cboProduto))
+    mSaldo = CDbl(rs.Fields("EstoqueAtual").Value)
+    mSaldoValido = True
+    rs.Close
+    AtualizarPrevisao
+    Exit Sub
+Falha: ExibirErro Err.Description
+End Sub
+
+Private Sub cboTipo_Click()
+    AtualizarPrevisao
+End Sub
+
+Private Sub txtMotivo_Change()
+    AtualizarPrevisao
+End Sub
+
+Private Sub txtQuantidade_Change()
+    AtualizarPrevisao
+End Sub
+
+Private Sub AtualizarPrevisao()
+    Dim previsto As Double
+    If Not mVisualPronto Then Exit Sub
+    cmdGravar.Enabled = False
+    Controls("uiSubtitulo").Caption = "Selecione um produto."
+    If Not mSaldoValido Then Exit Sub
+    Controls("uiSubtitulo").ForeColor = IIf(cboTipo.ListIndex = 0, RGB(10, 105, 79), RGB(166, 54, 33))
+    Controls("uiSubtitulo").Caption = "Saldo atual  " & mSaldo & " un.   /   " & cboTipo.Text
+    On Error GoTo Incompleto
+    previsto = mSaldo + IIf(cboTipo.ListIndex = 0, 1, -1) * CDbl(Inteiro(txtQuantidade.Text, 1))
+    cmdGravar.Enabled = (Len(Trim$(txtMotivo.Text)) > 0)
+    Controls("uiSubtitulo").Caption = Controls("uiSubtitulo").Caption & "   /   Previsto  " & previsto & " un."
+Incompleto:
+End Sub
+
+Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
+    If KeyCode = vbKeyF3 And Shift = 0 Then KeyCode = 0: cmdPesquisar_Click: Exit Sub
+    If KeyCode = vbKeyEscape And Shift = 0 Then KeyCode = 0: Unload Me: Exit Sub
+End Sub
+
+Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
+    If Not mVisualPronto Then Exit Sub
+    If Not PodeDescartar(Me, mInicial) Then Cancel = 1
 End Sub

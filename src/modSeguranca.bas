@@ -63,7 +63,7 @@ End Function
 
 Public Function CriarCredencial(ByVal senha As String) As String
     Dim salt As String
-    If Len(senha) < 12 Or Len(senha) > 128 Then Err.Raise vbObjectError + 236, , "Use uma senha com 12 a 128 caracteres."
+    If Len(senha) < 8 Or Len(senha) > 128 Then Err.Raise vbObjectError + 236, , "Use uma senha com 8 a 128 caracteres."
     salt = NovoSalt()
     CriarCredencial = salt & ":" & DerivarSenha(senha, salt)
 End Function

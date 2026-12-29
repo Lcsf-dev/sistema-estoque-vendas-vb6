@@ -1,5 +1,6 @@
 VERSION 5.00
 Begin VB.Form frmConfiguracoes
+   Icon = "frmConfiguracoes.frx":0000
    Caption = "SEV - Configurações e backup"
    ClientWidth = 9300
    ClientHeight = 7200
@@ -87,7 +88,6 @@ Begin VB.Form frmConfiguracoes
       TabIndex = 4
    End
    Begin VB.CommandButton cmdSalvar
-      Style = 1
       Left = 300
       Top = 4800
       Width = 3000
@@ -96,7 +96,6 @@ Begin VB.Form frmConfiguracoes
       TabIndex = 5
    End
    Begin VB.CommandButton cmdBackup
-      Style = 1
       Left = 3800
       Top = 4800
       Width = 3800
@@ -119,6 +118,7 @@ Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = False
 Option Explicit
 Private mVisualPronto As Boolean
+Private mInicial As String
 
 Private Sub Form_Load()
     Dim rs As ADODB.Recordset
@@ -139,6 +139,11 @@ Private Sub Form_Load()
         rs.MoveNext
     Loop
     rs.Close
+    Set rs = Consultar("dbo.usp_Diagnostico")
+    lblBackup.Caption = "Sem backup verificado registrado pelo aplicativo."
+    If Not IsNull(rs.Fields("UltimoBackup").Value) Then lblBackup.Caption = "Último backup verificado pelo aplicativo em " & Format$(rs.Fields("UltimoBackup").Value, "dd/mm/yyyy hh:nn:ss")
+    rs.Close
+    mInicial = EstadoEdicao(Me)
     Exit Sub
 Falha: ExibirErro Err.Description
 End Sub
@@ -146,6 +151,7 @@ Private Sub cmdSalvar_Click()
     Dim rs As ADODB.Recordset
     On Error GoTo Falha
     Set rs = Consultar("dbo.usp_ConfiguracoesSalvar", "@Nome", Trim$(txtNome.Text), "@PermitirNegativo", CBool(chkNegativo.Value), "@LimiteAdministrador", Dinheiro(txtAdministrador.Text), "@LimiteGerente", Dinheiro(txtGerente.Text), "@LimiteVendedor", Dinheiro(txtVendedor.Text))
+    mInicial = EstadoEdicao(Me)
     rs.Close: MsgBox "Configurações salvas.", vbInformation
     Exit Sub
 Falha: ExibirErro Err.Description
@@ -154,9 +160,11 @@ Private Sub cmdBackup_Click()
     Dim rs As ADODB.Recordset
     On Error GoTo Falha
     cmdBackup.Enabled = False
-    lblBackup.Caption = "Backup criado e verificado: " & CriarBackup()
+    Dim arquivo As String
+    arquivo = CriarBackup()
+    lblBackup.Caption = "Backup verificado em " & Format$(Now, "dd/mm/yyyy hh:nn") & vbCrLf & arquivo
     cmdBackup.Enabled = True
-    MsgBox lblBackup.Caption, vbInformation
+    MsgBox lblBackup.Caption, vbInformation, "SEV - Confirmação"
     Exit Sub
 Falha:
     cmdBackup.Enabled = True: ExibirErro Err.Description
@@ -168,9 +176,15 @@ Private Sub Form_Resize()
 End Sub
 
 Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
+    If KeyCode = vbKeyEscape And Shift = 0 Then KeyCode = 0: Unload Me: Exit Sub
     If Shift <> 0 Then Exit Sub
     If KeyCode = vbKeyF2 And cmdSalvar.Enabled Then
         KeyCode = 0
         cmdSalvar_Click
     End If
+End Sub
+
+Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
+    If Not mVisualPronto Then Exit Sub
+    If Not PodeDescartar(Me, mInicial) Then Cancel = 1
 End Sub

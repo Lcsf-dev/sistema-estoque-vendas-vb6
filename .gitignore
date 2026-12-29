@@ -41,3 +41,6 @@ database/testes/resultados/
 .idea/
 Thumbs.db
 Desktop.ini
+
+sev.ini
+*.pendente

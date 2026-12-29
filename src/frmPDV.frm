@@ -1,5 +1,6 @@
 VERSION 5.00
 Begin VB.Form frmPDV
+   Icon = "frmPDV.frx":0000
    Caption = "SEV - Venda de produtos e serviços"
    ClientWidth = 13400
    ClientHeight = 9750
@@ -76,7 +77,6 @@ Begin VB.Form frmPDV
       TabIndex = 3
    End
    Begin VB.CommandButton cmdPesquisar
-      Style = 1
       Left = 9200
       Top = 1430
       Width = 3000
@@ -116,7 +116,6 @@ Begin VB.Form frmPDV
       TabIndex = 6
    End
    Begin VB.CommandButton cmdAdicionar
-      Style = 1
       Left = 11100
       Top = 2330
       Width = 1700
@@ -134,7 +133,6 @@ Begin VB.Form frmPDV
       TabIndex = 8
    End
    Begin VB.CommandButton cmdRemover
-      Style = 1
       Left = 300
       Top = 5400
       Width = 2400
@@ -185,7 +183,7 @@ Begin VB.Form frmPDV
       Top = 6300
       Width = 2300
       Height = 300
-      Caption = "Parcela da venda (R$)"
+      Caption = "Valor do pagamento (R$)"
    End
    Begin VB.TextBox txtValor
       Left = 3000
@@ -213,7 +211,6 @@ Begin VB.Form frmPDV
       TabIndex = 13
    End
    Begin VB.CommandButton cmdPagamento
-      Style = 1
       Left = 8500
       Top = 6630
       Width = 3000
@@ -231,7 +228,6 @@ Begin VB.Form frmPDV
       TabIndex = 15
    End
    Begin VB.CommandButton cmdRemoverPagamento
-      Style = 1
       Left = 9200
       Top = 7500
       Width = 3400
@@ -240,7 +236,6 @@ Begin VB.Form frmPDV
       TabIndex = 16
    End
    Begin VB.CommandButton cmdFinalizar
-      Style = 1
       Left = 300
       Top = 8900
       Width = 2800
@@ -249,7 +244,6 @@ Begin VB.Form frmPDV
       TabIndex = 17
    End
    Begin VB.CommandButton cmdNova
-      Style = 1
       Left = 3600
       Top = 8900
       Width = 2800
@@ -258,7 +252,6 @@ Begin VB.Form frmPDV
       TabIndex = 18
    End
    Begin VB.CommandButton cmdFechar
-      Style = 1
       Left = 9900
       Top = 8900
       Width = 2800
@@ -292,6 +285,10 @@ Private mPagamentos(1 To 20) As PagamentoCarrinho
 Private mQuantidade As Long
 Private mQuantidadePagamentos As Long
 Private mPesquisa As ADODB.Recordset
+Private Declare Function MoverArquivo Lib "kernel32" Alias "MoveFileExA" (ByVal origem As String, ByVal destino As String, ByVal opcoes As Long) As Long
+Private mArquivo As String
+Private mTrava As Integer
+Private mPronto As Boolean
 Private mChave As String
 Private mTentativa As Boolean
 Private mConcluida As Boolean
@@ -301,6 +298,15 @@ Private Sub Form_Load()
     PrepararVisual Me
     mVisualPronto = True
     OrganizarVisual Me
+    EstadoPDV
+    mArquivo = PastaLocal() & "venda_" & CStr(UsuarioAtual) & ".pendente"
+    mTrava = FreeFile
+    Open mArquivo & ".lock" For Binary Access Read Write Lock Read Write As #mTrava
+    Dim diagnostico As ADODB.Recordset
+    Set diagnostico = Consultar("dbo.usp_Diagnostico")
+    If CLng(diagnostico.Fields("VersaoBanco").Value) <> 7 Then Err.Raise vbObjectError + 330, , "Confira a versão do banco antes de vender."
+    diagnostico.Close
+    If Not Reconciliar() Then Exit Sub
     PopularLista cboCaixa, Consultar("dbo.usp_CaixasListar"), "CaixaID", "Terminal"
     PopularLista cboCliente, Consultar("dbo.usp_ClientesListar"), "ClienteID", "Nome", True
     cboTipo.AddItem "Produto": cboTipo.AddItem "Serviço": cboTipo.ListIndex = 0
@@ -308,11 +314,21 @@ Private Sub Form_Load()
     txtQuantidade.Text = "1": txtDesconto.Text = "0"
     mChave = NovoGUID()
     AtualizarResumo
+    If cboCaixa.ListCount = 0 Then
+        If MsgBox("Não há caixa aberto. Abrir o gerenciamento de caixa?", vbQuestion + vbYesNo, "SEV") = vbYes Then
+            frmCaixa.Show vbModal, Me
+            PopularLista cboCaixa, Consultar("dbo.usp_CaixasListar"), "CaixaID", "Terminal"
+        End If
+    End If
+    mPronto = (cboCaixa.ListCount > 0)
+    EstadoPDV
+    If Not mPronto Then Controls("uiSubtitulo").Caption = "Abra um caixa e retorne ao PDV para vender."
     Exit Sub
 Falha: ExibirErro Err.Description
 End Sub
 Private Sub PodeEditar()
-    If mTentativa Then Err.Raise vbObjectError + 240, , "Venda enviada. Tente finalizar novamente com os mesmos dados ou confira o histórico antes de iniciar outra venda."
+    If Not mPronto Then Err.Raise vbObjectError + 331, , "Verifique o caixa e as pendências antes de vender."
+    If mTentativa Or mConcluida Then Err.Raise vbObjectError + 240, , "Venda já enviada. Consulte o resultado antes de prosseguir."
 End Sub
 Private Sub cmdPesquisar_Click()
     On Error GoTo Falha
@@ -335,6 +351,7 @@ End Sub
 Private Sub cboTipo_Click()
     cboItem.Clear
     Set mPesquisa = Nothing
+    EstadoPDV
 End Sub
 Private Sub cmdAdicionar_Click()
     Dim chave As String, i As Long
@@ -377,9 +394,10 @@ Private Function Total() As Currency
 End Function
 Private Sub AtualizarResumo()
     Dim i As Long, pago As Currency, troco As Currency
+    Controls("uiItensTitulo").Caption = IIf(mQuantidade = 0, "Carrinho vazio. Pesquise um produto ou serviço.", Coluna("Tipo", 4) & Coluna("Descrição", 23) & Coluna("Qtd.", 5, True) & Coluna("Preço", 10, True) & Coluna("Subtotal", 11, True))
     lstItens.Clear
     For i = 1 To mQuantidade
-        lstItens.AddItem mItens(i).Tipo & " | " & mItens(i).Nome & " | " & CStr(mItens(i).Quantidade) & " x R$ " & Format$(mItens(i).Preco, "0.00") & " = R$ " & Format$(mItens(i).Quantidade * mItens(i).Preco, "0.00")
+        lstItens.AddItem Coluna(mItens(i).Tipo, 4) & Coluna(mItens(i).Nome, 23) & Coluna(CStr(mItens(i).Quantidade), 5, True) & Coluna(Format$(mItens(i).Preco, "0.00"), 10, True) & Coluna(Format$(mItens(i).Quantidade * mItens(i).Preco, "0.00"), 11, True)
     Next i
     lstPagamentos.Clear
     For i = 1 To mQuantidadePagamentos
@@ -391,6 +409,7 @@ Private Sub AtualizarResumo()
     Me.Controls("uiPago").Caption = "Pago   R$ " & Format$(pago, "#,##0.00")
     Me.Controls("uiFalta").Caption = "Falta   R$ " & Format$(Total() - pago, "#,##0.00")
     Me.Controls("uiTroco").Caption = "Troco   R$ " & Format$(troco, "#,##0.00")
+    EstadoPDV
     AtualizarRolagem Me
 End Sub
 Private Sub txtDesconto_LostFocus()
@@ -418,8 +437,8 @@ Private Sub cmdPagamento_Click()
     PodeEditar
     If mQuantidadePagamentos >= 20 Then Err.Raise vbObjectError + 246, , "Limite de 20 pagamentos."
     valor = Dinheiro(txtValor.Text)
-    recebido = Dinheiro(txtRecebido.Text)
-    If valor <= 0 Or recebido < valor Then Err.Raise vbObjectError + 247, , "Valor positivo e recebido maior ou igual à parcela são obrigatórios."
+    If cboForma.Text = "DINHEIRO" Then recebido = Dinheiro(txtRecebido.Text) Else recebido = valor
+    If valor <= 0 Or recebido < valor Then Err.Raise vbObjectError + 247, , "Valor positivo e recebido maior ou igual ao pagamento são obrigatórios."
     If cboForma.Text <> "DINHEIRO" And recebido <> valor Then Err.Raise vbObjectError + 248, , "Troco somente em dinheiro."
     i = mQuantidadePagamentos + 1
     mPagamentos(i).Forma = cboForma.Text: mPagamentos(i).Valor = valor: mPagamentos(i).Recebido = recebido
@@ -449,6 +468,10 @@ Private Sub cmdFinalizar_Click()
     Dim itensXML As String, pagamentosXML As String, i As Long, pago As Currency
     Dim rs As ADODB.Recordset, cliente As Variant
     On Error GoTo Falha
+    If Not mPronto Then Exit Sub
+    If mTentativa And Not mConcluida Then
+        If Not Reconciliar() Then Exit Sub
+    End If
     If mConcluida Then Err.Raise vbObjectError + 249, , "Esta venda já foi concluída. Clique em Nova venda."
     If mQuantidade = 0 Then Err.Raise vbObjectError + 250, , "Adicione itens à venda."
     For i = 1 To mQuantidadePagamentos
@@ -468,27 +491,39 @@ Private Sub cmdFinalizar_Click()
         pagamentosXML = pagamentosXML & "<pagamento forma='" & mPagamentos(i).Forma & "' valor='" & DecimalXML(mPagamentos(i).Valor) & "' recebido='" & DecimalXML(mPagamentos(i).Recebido) & "'/>"
     Next i
     pagamentosXML = pagamentosXML & "</pagamentos>"
+    PersistirTentativa
     mTentativa = True
+    EstadoPDV
     txtDesconto.Enabled = False: cboCaixa.Enabled = False: cboCliente.Enabled = False
     cmdFinalizar.Enabled = False
     Set rs = Consultar("dbo.usp_FinalizarVenda", "@CaixaID", CodigoLista(cboCaixa), "@ClienteID", cliente, "@Desconto", Dinheiro(txtDesconto.Text), "@Chave", mChave, "@Itens", itensXML, "@Pagamentos", pagamentosXML)
     mConcluida = True
-    MsgBox "Venda " & Texto(rs.Fields("NumeroVenda").Value) & " concluída. Total R$ " & Format$(rs.Fields("TotalVenda").Value, "0.00"), vbInformation
+    EstadoPDV
+    Kill mArquivo
+    MsgBox "Venda " & Texto(rs.Fields("NumeroVenda").Value) & " concluída. Total R$ " & Format$(rs.Fields("TotalVenda").Value, "0.00"), vbInformation, "SEV - Confirmação"
     rs.Close
-    cmdFinalizar.Enabled = True
+    cmdFinalizar.Enabled = False
     Exit Sub
 Falha:
-    cmdFinalizar.Enabled = True
-    ExibirErro Err.Description & vbCrLf & "Se a venda foi enviada, repita Finalizar sem alterar os dados ou consulte o histórico."
+    Dim aviso As String
+    aviso = Err.Description
+    EstadoPDV
+    If mTentativa Then aviso = aviso & vbCrLf & "Use Consultar venda para verificar o resultado antes de prosseguir."
+    If mConcluida Then aviso = "Venda confirmada. Confira o histórico e reabra o PDV para verificar a pendência local."
+    ExibirErro aviso
 End Sub
 Private Sub cmdNova_Click()
     On Error GoTo Falha
-    If mQuantidade > 0 And Not mConcluida Then
+    If Not mPronto Then Exit Sub
+    If Len(Dir$(mArquivo)) > 0 Then
+        If Not Reconciliar() Then Exit Sub
+    End If
+    If (mQuantidade > 0 Or mQuantidadePagamentos > 0 Or Len(txtValor.Text) > 0 Or Len(txtRecebido.Text) > 0) And Not mConcluida Then
         If MsgBox("Descartar este carrinho? Se houve erro de conexão, confira o histórico antes de continuar.", vbYesNo + vbQuestion) <> vbYes Then Exit Sub
     End If
     mQuantidade = 0: mQuantidadePagamentos = 0: mTentativa = False: mConcluida = False
     mChave = NovoGUID(): txtDesconto.Enabled = True: cboCaixa.Enabled = True: cboCliente.Enabled = True
-    txtDesconto.Text = "0"
+    txtDesconto.Text = "0": txtValor.Text = "": txtRecebido.Text = ""
     AtualizarResumo
     Exit Sub
 Falha: ExibirErro Err.Description
@@ -497,7 +532,11 @@ Private Sub cmdFechar_Click()
     Unload Me
 End Sub
 Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
-    If mQuantidade > 0 And Not mConcluida Then
+    If mTentativa And Not mConcluida Then
+        If MsgBox("Tentativa pendente. Fechar e consultar o resultado no próximo acesso ao PDV?", vbYesNo + vbDefaultButton2, "SEV") <> vbYes Then Cancel = 1
+        Exit Sub
+    End If
+    If (mQuantidade > 0 Or mQuantidadePagamentos > 0 Or Len(txtValor.Text) > 0 Or Len(txtRecebido.Text) > 0) And Not mConcluida Then
         If MsgBox("Fechar sem concluir? Em caso de falha de conexão, consulte o histórico para confirmar se a venda foi gravada.", vbYesNo + vbQuestion) <> vbYes Then Cancel = 1
     End If
 End Sub
@@ -508,6 +547,7 @@ Private Sub Form_Resize()
 End Sub
 
 Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
+    If KeyCode = vbKeyEscape And Shift = 0 Then KeyCode = 0: Unload Me: Exit Sub
     If Shift <> 0 Then Exit Sub
     If KeyCode = vbKeyF3 And cmdPesquisar.Enabled Then
         KeyCode = 0
@@ -521,4 +561,124 @@ Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
         KeyCode = 0
         cmdAdicionar_Click
     End If
+End Sub
+
+Private Sub cboForma_Click()
+    txtRecebido.Enabled = (cboForma.Text = "DINHEIRO")
+    If Not txtRecebido.Enabled Then txtRecebido.Text = ""
+    EstadoPDV
+End Sub
+
+Private Sub Form_Unload(Cancel As Integer)
+    On Error Resume Next
+    If mTrava > 0 Then Close #mTrava
+End Sub
+
+Private Sub PersistirTentativa()
+    Dim canal As Integer, temporario As String
+    On Error GoTo Falha
+    temporario = mArquivo & ".tmp"
+    canal = FreeFile
+    Open temporario For Output As #canal
+    Print #canal, ContextoBanco()
+    Print #canal, mChave
+    Close #canal
+    ' Publica antes da chamada ADO, sem sobrescrever uma pendência existente.
+    If MoverArquivo(temporario, mArquivo, 8) <> 0 Then Exit Sub
+Falha:
+    On Error Resume Next
+    If canal > 0 Then Close #canal
+    On Error GoTo 0
+    Err.Raise vbObjectError + 312, , "Não foi possível preservar a chave. Venda não enviada."
+End Sub
+
+Private Function Reconciliar() As Boolean
+    Dim canal As Integer, contexto As String, chave As String, rs As ADODB.Recordset
+    Dim aviso As String
+    On Error GoTo Falha
+    If Len(Dir$(mArquivo)) = 0 Then
+        If mTentativa Then Err.Raise vbObjectError + 313
+        Reconciliar = True
+        Exit Function
+    End If
+    canal = FreeFile
+    Open mArquivo For Input As #canal
+    Line Input #canal, contexto
+    Line Input #canal, chave
+    Close #canal
+    canal = 0
+    If contexto <> ContextoBanco() Or Len(chave) <> 36 Or chave Like "*[!0-9A-Fa-f-]*" Then Err.Raise vbObjectError + 314
+    Set rs = Consultar("dbo.usp_ReconciliarVenda", "@Chave", chave)
+    aviso = Texto(rs.Fields("Situacao").Value)
+    If aviso = "SEM REGISTRO" Then
+        MsgBox "Tentativa anterior encerrada sem venda. Confira os itens antes de finalizar novamente.", vbInformation, "SEV"
+    Else
+        MsgBox "Venda " & Texto(rs.Fields("NumeroVenda").Value) & " - " & aviso & ". Não repita a venda.", vbInformation, "SEV"
+        If mTentativa Then mConcluida = True
+    End If
+    rs.Close
+    Kill mArquivo
+    If mTentativa Then
+        mTentativa = False
+        mChave = NovoGUID()
+        txtDesconto.Enabled = True: cboCaixa.Enabled = True: cboCliente.Enabled = True
+        EstadoPDV
+        Exit Function
+    End If
+    Reconciliar = True
+    Exit Function
+Falha:
+    On Error Resume Next
+    If canal > 0 Then Close #canal
+    ExibirErro "Tentativa pendente. Confira a conexão, o banco e o operador. Reabra o PDV para consultar novamente."
+End Function
+
+Private Sub EstadoPDV()
+    Dim editar As Boolean, pago As Currency, i As Long
+    If Not mVisualPronto Then Exit Sub
+    editar = mPronto And Not mTentativa And Not mConcluida
+    cmdNova.Enabled = mPronto
+    cmdAdicionar.Enabled = editar And cboItem.ListIndex >= 0 And mQuantidade < 200 And Len(txtQuantidade.Text) > 0
+    cmdRemover.Enabled = editar And lstItens.ListIndex >= 0
+    cmdRemoverPagamento.Enabled = editar And lstPagamentos.ListIndex >= 0
+    cmdPagamento.Enabled = editar And mQuantidade > 0 And mQuantidadePagamentos < 20 And _
+        Len(Trim$(txtValor.Text)) > 0 And (cboForma.Text <> "DINHEIRO" Or Len(Trim$(txtRecebido.Text)) > 0)
+    cmdFinalizar.Caption = IIf(mTentativa And Not mConcluida, "&Consultar venda [F9]", "&Finalizar venda [F9]")
+    cmdFinalizar.Enabled = mPronto And mTentativa And Not mConcluida
+    If Not editar Or mQuantidade = 0 Or cboCaixa.ListIndex < 0 Then Exit Sub
+    On Error GoTo Incompleto
+    For i = 1 To mQuantidadePagamentos
+        pago = pago + mPagamentos(i).Valor
+    Next i
+    cmdFinalizar.Enabled = (pago = Total())
+Incompleto:
+End Sub
+
+Private Sub lstItens_Click()
+    If lstItens.ListIndex >= 0 Then lstItens.ToolTipText = mItens(lstItens.ListIndex + 1).Nome
+    EstadoPDV
+End Sub
+
+Private Sub lstPagamentos_Click()
+    EstadoPDV
+End Sub
+
+Private Sub cboItem_Click()
+    EstadoPDV
+End Sub
+
+Private Sub txtValor_Change()
+    EstadoPDV
+End Sub
+
+Private Sub txtRecebido_Change()
+    EstadoPDV
+End Sub
+
+Private Sub txtDesconto_Change()
+    EstadoPDV
+End Sub
+
+Private Sub txtQuantidade_Change()
+    EstadoPDV
 End Sub

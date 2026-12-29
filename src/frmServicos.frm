@@ -1,6 +1,7 @@
 VERSION 5.00
 Begin VB.Form frmServicos
    BorderStyle     =   2
+   Icon = "frmServicos.frx":0000
    Caption         =   "Cadastro de serviços"
    ClientHeight    =   5640
    ClientWidth     =   13920
@@ -106,7 +107,6 @@ Begin VB.Form frmServicos
       TabIndex = 7
    End
    Begin VB.CommandButton cmdSalvar
-      Style = 1
       Left            =   360
       Top             =   4500
       Width           =   1680
@@ -115,7 +115,6 @@ Begin VB.Form frmServicos
       TabIndex = 8
    End
    Begin VB.CommandButton cmdLimpar
-      Style = 1
       Left            =   2400
       Top             =   4500
       Width           =   1680
@@ -124,7 +123,6 @@ Begin VB.Form frmServicos
       TabIndex = 9
    End
    Begin VB.CommandButton cmdFechar
-      Style = 1
       Left            =   5400
       Top             =   4500
       Width           =   1680
@@ -149,7 +147,6 @@ Begin VB.Form frmServicos
       TabIndex = 0
    End
    Begin VB.CommandButton cmdPesquisar
-      Style = 1
       Left = 11700
       Top = 780
       Width = 1800
@@ -174,7 +171,6 @@ Begin VB.Form frmServicos
       TabIndex = 4
    End
    Begin VB.CommandButton cmdSituacao
-      Style = 1
       Left = 7800
       Top = 4620
       Width = 2700
@@ -190,6 +186,8 @@ Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = False
 Option Explicit
 Private mVisualPronto As Boolean
+Private mInicial As String
+Private mRestaurando As Boolean
 Private mCodigo As Long
 Private mVersao As Variant
 Private mAtivo As Boolean
@@ -258,7 +256,7 @@ Private Sub cmdSalvar_Click()
     cmdSalvar.Enabled = True
 
     MsgBox "Serviço salvo com sucesso!" & vbCrLf & _
-           "Código: " & CStr(servicoID), vbInformation, "Cadastro de serviços"
+           "Código: " & CStr(servicoID), vbInformation, "SEV - Confirmação"
     LimparCampos
     Pesquisar
     lblStatus.Caption = "Último serviço salvo: código " & CStr(servicoID)
@@ -266,10 +264,7 @@ Private Sub cmdSalvar_Click()
 
 TratarErro:
     cmdSalvar.Enabled = True
-    MsgBox "Não foi possível confirmar o cadastro." & vbCrLf & _
-           "Erro " & CStr(Err.Number) & ": " & Err.Description & vbCrLf & _
-           "Se houve perda de conexão, confira o banco antes de tentar novamente.", _
-           vbExclamation, "Cadastro de serviços"
+    ExibirErro Err.Description & vbCrLf & "Confira o cadastro antes de repetir em caso de perda da conexão."
 End Sub
 
 Private Function LerPreco(ByVal texto As String, ByRef preco As Currency) As Boolean
@@ -318,11 +313,14 @@ Invalido:
 End Function
 
 Private Sub cmdLimpar_Click()
+    If Not PodeDescartar(Me, mInicial) Then Exit Sub
+    lstRegistros.ListIndex = -1
     LimparCampos
 End Sub
 
 Private Sub LimparCampos()
     mCodigo = 0: mVersao = Null: mAtivo = True
+    ConfigurarSituacao cmdSituacao, lblTitulo, mCodigo, mAtivo
     lblTitulo.Caption = "Novo serviço"
     txtNome.Text = ""
     txtDescricao.Text = ""
@@ -330,6 +328,7 @@ Private Sub LimparCampos()
     txtDuracao.Text = ""
     lblStatus.Caption = ""
     txtNome.SetFocus
+    mInicial = EstadoEdicao(Me)
 End Sub
 
 Private Sub cmdFechar_Click()
@@ -342,8 +341,10 @@ Private Sub Form_Load()
     mVisualPronto = True
     OrganizarVisual Me
     mVersao = Null
+    cmdSituacao.Enabled = False
     lblOrientacao.Caption = "Selecione na lista para editar. Limpar inicia um novo serviço."
     Pesquisar
+    mInicial = EstadoEdicao(Me)
     Exit Sub
 Falha:
     ExibirErro Err.Description
@@ -353,12 +354,14 @@ Private Sub Pesquisar()
     Dim rs As ADODB.Recordset
     Set rs = Consultar("dbo.usp_ServicosListar", "@Busca", Trim$(txtBusca.Text), "@IncluirInativos", CBool(chkInativos.Value))
     lstRegistros.Clear
+    lstRegistros.ToolTipText = "Selecione uma linha para ver os dados completos."
     Do Until rs.EOF
-        lstRegistros.AddItem CStr(rs.Fields("ServicoID").Value) & " | " & Texto(rs.Fields("Nome").Value) & " | R$ " & Format$(rs.Fields("Preco").Value, "0.00") & IIf(rs.Fields("Ativo").Value, "", " [INATIVO]")
+        lstRegistros.AddItem Coluna(CStr(rs.Fields("ServicoID").Value), 5) & Coluna(Texto(rs.Fields("Nome").Value), 15) & IIf(rs.Fields("Ativo").Value, "Ativo  ", "Inativo") & "  " & Coluna(Format$(rs.Fields("Preco").Value, "0.00"), 10, True)
         lstRegistros.ItemData(lstRegistros.NewIndex) = CLng(rs.Fields("ServicoID").Value)
         rs.MoveNext
     Loop
     rs.Close
+    Controls("uiColunas").Caption = IIf(lstRegistros.ListCount = 0, "Nenhum registro encontrado.", Coluna("Cód.", 5) & Coluna("Nome", 15) & Coluna("Estado", 7) & Coluna("Preço R$", 10, True))
     AtualizarRolagem Me
 End Sub
 
@@ -373,18 +376,30 @@ End Sub
 Private Sub lstRegistros_Click()
     Dim rs As ADODB.Recordset
     On Error GoTo Falha
-    If lstRegistros.ListIndex < 0 Then Exit Sub
+    Dim anterior As Long
+    If mRestaurando Or lstRegistros.ListIndex < 0 Then Exit Sub
+    If Not PodeDescartar(Me, mInicial) Then
+        mRestaurando = True
+        lstRegistros.ListIndex = -1
+        For anterior = 0 To lstRegistros.ListCount - 1
+            If lstRegistros.ItemData(anterior) = mCodigo Then lstRegistros.ListIndex = anterior: Exit For
+        Next anterior
+        mRestaurando = False
+        Exit Sub
+    End If
     Set rs = Consultar("dbo.usp_ServicosObter", "@ID", lstRegistros.ItemData(lstRegistros.ListIndex))
     If rs.EOF Then Err.Raise vbObjectError + 1, , "Serviço não encontrado."
     mCodigo = CLng(rs.Fields("ServicoID").Value)
     mVersao = rs.Fields("Versao").Value
     mAtivo = CBool(rs.Fields("Ativo").Value)
+    ConfigurarSituacao cmdSituacao, lblTitulo, mCodigo, mAtivo
     txtNome.Text = Texto(rs.Fields("Nome").Value)
     txtDescricao.Text = Texto(rs.Fields("Descricao").Value)
     txtPreco.Text = Format$(rs.Fields("Preco").Value, "0.00")
     txtDuracao.Text = Texto(rs.Fields("DuracaoEstimadaMinutos").Value)
     lblTitulo.Caption = "Editando serviço " & CStr(mCodigo) & IIf(mAtivo, " - ativo", " - inativo")
     rs.Close
+    mInicial = EstadoEdicao(Me)
     Exit Sub
 Falha:
     ExibirErro Err.Description
@@ -394,6 +409,7 @@ Private Sub cmdSituacao_Click()
     Dim rs As ADODB.Recordset
     On Error GoTo Falha
     If mCodigo = 0 Then Err.Raise vbObjectError + 1, , "Selecione um serviço na lista."
+    If Not PodeDescartar(Me, mInicial) Then Exit Sub
     If MsgBox(IIf(mAtivo, "Desativar", "Ativar") & " este serviço?", vbYesNo + vbQuestion, "SEV") <> vbYes Then Exit Sub
     Set rs = Consultar("dbo.usp_ServicosSituacao", "@ID", mCodigo, "@Ativo", Not mAtivo, "@Versao", mVersao)
     rs.Close
@@ -409,6 +425,7 @@ Private Sub Form_Resize()
 End Sub
 
 Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
+    If KeyCode = vbKeyEscape And Shift = 0 Then KeyCode = 0: Unload Me: Exit Sub
     If Shift <> 0 Then Exit Sub
     If KeyCode = vbKeyF3 And cmdPesquisar.Enabled Then
         KeyCode = 0
@@ -422,4 +439,9 @@ Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
         KeyCode = 0
         cmdLimpar_Click
     End If
+End Sub
+
+Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
+    If Not mVisualPronto Then Exit Sub
+    If Not PodeDescartar(Me, mInicial) Then Cancel = 1
 End Sub

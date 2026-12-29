@@ -5,9 +5,15 @@ Public Function Consultar(ByVal procedimento As String, ParamArray argumentos() 
     Dim cn As ADODB.Connection
     Dim cmd As ADODB.Command
     Dim rs As ADODB.Recordset
-    Dim i As Long
+    Dim i As Long, etapa As String, operacao As String
     Dim numero As Long, descricao As String
+    Dim inicio As Double
     On Error GoTo Falha
+    inicio = Timer
+    etapa = "conectar"
+    For i = LBound(argumentos) To UBound(argumentos) Step 2
+        If LCase$(CStr(argumentos(i))) = "@chave" Then operacao = CStr(argumentos(i + 1))
+    Next i
     Set cn = AbrirConexao()
     Set cmd = New ADODB.Command
     Set cmd.ActiveConnection = cn
@@ -15,6 +21,7 @@ Public Function Consultar(ByVal procedimento As String, ParamArray argumentos() 
     cmd.CommandType = adCmdStoredProc
     cmd.CommandTimeout = 30
     If LCase$(procedimento) = "dbo.usp_backupcriar" Then cmd.CommandTimeout = 600
+    etapa = "parametros"
     cmd.Parameters.Refresh
     Dim parametroSessao As ADODB.Parameter
     For Each parametroSessao In cmd.Parameters
@@ -37,13 +44,17 @@ Public Function Consultar(ByVal procedimento As String, ParamArray argumentos() 
     Next i
     Set rs = New ADODB.Recordset
     rs.CursorLocation = adUseClient
+    etapa = "executar"
     rs.Open cmd, , adOpenStatic, adLockReadOnly
+    etapa = "desconectar"
     Set rs.ActiveConnection = Nothing
     cn.Close
     Set Consultar = rs
     Exit Function
 Falha:
     numero = Err.Number: descricao = Err.Description
+    descricao = MensagemDados(cn, descricao)
+    RegistrarFalha "modDados.Consultar", procedimento, numero, inicio, etapa, cn, operacao
     On Error Resume Next
     If Not rs Is Nothing Then
         If rs.State <> 0 Then rs.Close
@@ -112,7 +123,7 @@ Public Function OpcionalInteiro(ByVal entrada As String) As Variant
 End Function
 
 Public Sub ExibirErro(ByVal descricao As String)
-    MsgBox descricao, vbExclamation, "SEV"
+    MsgBox descricao, vbExclamation, "SEV - Atenção"
 End Sub
 
 Public Sub CarregarOpcoes(ByVal lista As ComboBox, ByVal procedimento As String, ByVal chave As String, ByVal descricao As String)
@@ -180,7 +191,9 @@ End Function
 Public Function CriarBackup() As String
     Dim cn As ADODB.Connection, cmd As ADODB.Command
     Dim numero As Long, descricao As String
+    Dim inicio As Double
     On Error GoTo Falha
+    inicio = Timer
     Set cn = AbrirConexao()
     Set cmd = New ADODB.Command
     Set cmd.ActiveConnection = cn
@@ -203,5 +216,34 @@ Finalizar:
     Exit Function
 Falha:
     numero = Err.Number: descricao = Err.Description
+    descricao = MensagemDados(cn, descricao)
+    RegistrarFalha "modDados.CriarBackup", "dbo.usp_BackupCriar", numero, inicio, "backup", cn
     Resume Finalizar
+End Function
+
+Public Function MensagemDados(ByVal cn As ADODB.Connection, ByVal original As String) As String
+    Dim detalhe As ADODB.Error
+    On Error GoTo Saida
+    MensagemDados = "Não foi possível concluir a operação. Confira a conexão e consulte o diagnóstico."
+    If cn Is Nothing Then
+        If Left$(original, 26) = "Não foi possível conectar." Then MensagemDados = original
+        Exit Function
+    End If
+    For Each detalhe In cn.Errors
+        Select Case detalhe.NativeError
+            Case 50000 To 50799
+                ' A aplicação usa mensagens de validação explícitas nas procedures.
+                MensagemDados = detalhe.Description
+                Exit Function
+            Case 2601, 2627
+                MensagemDados = "Já existe um registro com esses dados. Confira o cadastro."
+            Case 229, 262, 297
+                MensagemDados = "A conta Windows não tem permissão para esta operação."
+            Case 1205, 1222, -2
+                MensagemDados = "O servidor não confirmou a operação a tempo. Confira o resultado antes de repetir."
+            Case 2812, 207, 208
+                MensagemDados = "Estrutura do banco incompatível. Confira a migração 007."
+        End Select
+    Next detalhe
+Saida:
 End Function

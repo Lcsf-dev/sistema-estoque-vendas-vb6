@@ -11,6 +11,8 @@ Public Function InserirServico(ByVal nome As String, _
     Dim numeroErro As Long
     Dim descricaoErro As String
 
+    Dim inicio As Double
+    inicio = Timer
     On Error GoTo TratarErro
     Set conexao = AbrirConexao()
     Set comando = New ADODB.Command
@@ -59,5 +61,7 @@ Finalizar:
 TratarErro:
     numeroErro = Err.Number
     descricaoErro = Err.Description
+    descricaoErro = MensagemDados(conexao, descricaoErro)
+    RegistrarFalha "modServicos.InserirServico", "dbo.usp_ServicoInserir", numeroErro, inicio, "inserir", conexao
     Resume Finalizar
 End Function

@@ -1,5 +1,6 @@
 VERSION 5.00
 Begin VB.Form frmPrincipal 
+   Icon = "frmPrincipal.frx":0000
    Caption         =   "SEV - Estoque e Vendas"
    ClientHeight    =   8200
    ClientLeft      =   120
@@ -9,8 +10,59 @@ Begin VB.Form frmPrincipal
    ScaleHeight     =   8200
    ScaleWidth      =   10200
    StartUpPosition =   2  'Windows Default
-   Begin VB.CommandButton cmdTestarConexao 
+   Begin VB.CommandButton cmdOperacao
+      Index = 0
+      Caption = "Nova venda"
+      Left = 0
+      Top = 0
+      Width = 2400
+      Height = 450
       Style = 1
+   End
+   Begin VB.CommandButton cmdOperacao
+      Index = 1
+      Caption = "Caixa"
+      Left = 0
+      Top = 0
+      Width = 2400
+      Height = 450
+      Style = 1
+   End
+   Begin VB.CommandButton cmdOperacao
+      Index = 2
+      Caption = "Estoque"
+      Left = 0
+      Top = 0
+      Width = 2400
+      Height = 450
+      Style = 1
+   End
+   Begin VB.CommandButton cmdOperacao
+      Index = 3
+      Caption = "Relatórios"
+      Left = 0
+      Top = 0
+      Width = 2400
+      Height = 450
+      Style = 1
+   End
+   Begin VB.CommandButton cmdLogs
+      Caption = "Abrir pasta de logs"
+      Visible = 0
+      Left = 0
+      Top = 0
+      Width = 2500
+      Height = 450
+   End
+   Begin VB.Image uiLogo
+      Picture = "frmPrincipal.frx":3AFA
+      Stretch = -1
+      Left = 0
+      Top = 0
+      Width = 300
+      Height = 300
+   End
+   Begin VB.CommandButton cmdTestarConexao 
       Caption         =   "Testar conexão"
       Height          =   615
       Left            =   240
@@ -19,7 +71,6 @@ Begin VB.Form frmPrincipal
       Width           =   1335
    End
    Begin VB.CommandButton cmdAbrirServicos
-      Style = 1
       Caption         =   "Cadastrar serviços"
       Height          =   615
       Left            =   240
@@ -28,7 +79,6 @@ Begin VB.Form frmPrincipal
       TabIndex = 1
    End
    Begin VB.CommandButton cmdCategorias
-      Style = 1
       Left = 240
       Top = 1920
       Width = 3300
@@ -37,7 +87,6 @@ Begin VB.Form frmPrincipal
       TabIndex = 3
    End
    Begin VB.CommandButton cmdClientes
-      Style = 1
       Left = 240
       Top = 2760
       Width = 3300
@@ -46,7 +95,6 @@ Begin VB.Form frmPrincipal
       TabIndex = 5
    End
    Begin VB.CommandButton cmdFornecedores
-      Style = 1
       Left = 240
       Top = 3600
       Width = 3300
@@ -55,7 +103,6 @@ Begin VB.Form frmPrincipal
       TabIndex = 7
    End
    Begin VB.CommandButton cmdProdutos
-      Style = 1
       Left = 240
       Top = 4440
       Width = 3300
@@ -64,7 +111,6 @@ Begin VB.Form frmPrincipal
       TabIndex = 9
    End
    Begin VB.CommandButton cmdEstoque
-      Style = 1
       Left = 4800
       Top = 300
       Width = 4800
@@ -73,7 +119,6 @@ Begin VB.Form frmPrincipal
       TabIndex = 0
    End
    Begin VB.CommandButton cmdCaixa
-      Style = 1
       Left = 4800
       Top = 1140
       Width = 4800
@@ -82,7 +127,6 @@ Begin VB.Form frmPrincipal
       TabIndex = 2
    End
    Begin VB.CommandButton cmdPDV
-      Style = 1
       Left = 4800
       Top = 1980
       Width = 4800
@@ -91,7 +135,6 @@ Begin VB.Form frmPrincipal
       TabIndex = 4
    End
    Begin VB.CommandButton cmdConsultas
-      Style = 1
       Left = 4800
       Top = 2820
       Width = 4800
@@ -100,7 +143,6 @@ Begin VB.Form frmPrincipal
       TabIndex = 6
    End
    Begin VB.CommandButton cmdUsuarios
-      Style = 1
       Left = 4800
       Top = 3660
       Width = 4800
@@ -109,7 +151,6 @@ Begin VB.Form frmPrincipal
       TabIndex = 8
    End
    Begin VB.CommandButton cmdConfiguracoes
-      Style = 1
       Left = 4800
       Top = 4500
       Width = 4800
@@ -125,7 +166,6 @@ Begin VB.Form frmPrincipal
       Caption = ""
    End
    Begin VB.CommandButton cmdAtualizarPainel
-      Style = 1
       Left = 300
       Top = 7080
       Width = 3300
@@ -143,82 +183,133 @@ Option Explicit
 Private mVisualPronto As Boolean
 
 Private Sub cmdTestarConexao_Click()
-    Dim conexao As ADODB.Connection
-    Dim resultado As ADODB.Recordset
-    Dim mensagemErro As String
-
-    On Error GoTo TratarErro
-
-    ' Chama a função que está no módulo modConexao.
-    Set conexao = AbrirConexao()
-
-    ' Consulta o nome do banco conectado.
-    Set resultado = conexao.Execute( _
-        "SELECT DB_NAME() AS NomeBanco;")
-
-    MsgBox "Conexão realizada com sucesso!" & vbCrLf & _
-           "Banco: " & CStr(resultado.Fields("NomeBanco").Value), _
-           vbInformation, "Teste de conexão"
-
-Finalizar:
-    ' Tenta liberar os recursos mesmo se ocorrer uma falha.
-    On Error Resume Next
-
-    If Not resultado Is Nothing Then
-        If resultado.State <> adStateClosed Then
-            resultado.Close
-        End If
-    End If
-
-    If Not conexao Is Nothing Then
-        If conexao.State <> adStateClosed Then
-            conexao.Close
-        End If
-    End If
-
-    Set resultado = Nothing
-    Set conexao = Nothing
-
-    On Error GoTo 0
+    Dim inicio As Double, rs As ADODB.Recordset, estado As String
+    On Error GoTo Falha
+    If Controls("uiDiagnostico").Visible Then ExibirDiagnostico "": Exit Sub
+    inicio = Timer
+    Set rs = Consultar("dbo.usp_Diagnostico")
+    estado = "Conectado em " & CStr(DuracaoMs(inicio)) & " ms" & vbCrLf & _
+        "Aplicativo SEV 1.3   |   Schema " & Format$(rs.Fields("VersaoBanco").Value, "000") & vbCrLf & _
+        "SQL Server " & Texto(rs.Fields("Servidor").Value) & vbCrLf & _
+        "Verificado em " & Format$(Now, "dd/mm/yyyy hh:nn:ss")
+    rs.Close
+    ExibirDiagnostico estado
     Exit Sub
-
-TratarErro:
-    mensagemErro = "Erro " & CStr(Err.Number) & _
-                   ": " & Err.Description
-
-    MsgBox mensagemErro, vbExclamation, "Falha na conexão"
-
-    Resume Finalizar
+Falha:
+    ExibirDiagnostico "Conexão ou consulta indisponível. Confira sev.ini e a migração 007." & vbCrLf & "SEV 1.3  |  " & Format$(Now, "dd/mm/yyyy hh:nn:ss")
 End Sub
 
+Private Sub ExibirDiagnostico(ByVal estado As String)
+    Dim i As Long, nome As Variant, aberto As Boolean
+    aberto = (Len(estado) > 0)
+    Controls("uiDiagnostico").Caption = "Diagnóstico" & vbCrLf & vbCrLf & estado
+    Controls("uiDiagnostico").Visible = aberto
+    cmdTestarConexao.Caption = IIf(aberto, "Voltar ao painel", "Diagnóstico")
+    cmdTestarConexao.BackColor = IIf(aberto, RGB(155, 220, 240), RGB(224, 235, 249))
+    DestacarMenu Me, IIf(aberto, 11, -1)
+    cmdLogs.Visible = aberto And PerfilAtual = "Administrador"
+    For Each nome In Array("uiVendas", "uiMinimo", "uiAlertas", "uiRecentes", "uiOrientacao")
+        Controls(CStr(nome)).Visible = Not aberto
+    Next nome
+    For i = 0 To 6
+        Controls("uiDia" & i).Visible = Not aberto
+        Controls("uiBarra" & i).Visible = Not aberto And Val(Controls("uiBarra" & i).Tag) > 0
+    Next i
+End Sub
+
+Private Sub cmdLogs_Click()
+    On Error GoTo Falha
+    If PerfilAtual <> "Administrador" Then Exit Sub
+    Shell "explorer.exe " & Chr$(34) & PastaLocal() & Chr$(34), vbNormalFocus
+    Exit Sub
+Falha:
+    ExibirErro "Não foi possível abrir a pasta local."
+End Sub
+
+Private Sub AtualizarDetalhes()
+    Dim rs As ADODB.Recordset, i As Long, pico As Double, linha As String
+    Set rs = Consultar("dbo.usp_PainelDias")
+    Do Until rs.EOF
+        If rs.Fields("Total").Value > pico Then pico = rs.Fields("Total").Value
+        rs.MoveNext
+    Loop
+    rs.MoveFirst
+    For i = 0 To 6
+        Controls("uiDia" & i).Caption = Format$(rs.Fields("Dia").Value, "dd/mm") & "   " & Format$(rs.Fields("Total").Value, "#,##0.00")
+        Controls("uiBarra" & i).Tag = "0"
+        If pico > 0 Then Controls("uiBarra" & i).Tag = Str$(CDbl(rs.Fields("Total").Value) / pico)
+        Controls("uiBarra" & i).Visible = (rs.Fields("Total").Value > 0)
+        rs.MoveNext
+    Next i
+    rs.Close
+    OrganizarVisual Me
+    Set rs = Consultar("dbo.usp_ConsultaOperacional", "@Tipo", "VENDAS", "@Inicio", Date - 6, "@Fim", Date, "@Linhas", 5)
+    For i = 1 To 5
+        If rs.EOF Then Exit For
+        linha = linha & Format$(rs.Fields("DataVenda").Value, "dd/mm hh:nn") & "  " & IIf(rs.Fields("Status").Value = "CANCELADA", "Cancelada", "R$ " & Format$(rs.Fields("TotalVenda").Value, "#,##0.00")) & vbCrLf & vbCrLf
+        rs.MoveNext
+    Next i
+    rs.Close
+    Controls("uiVendas").Caption = IIf(Len(linha) = 0, "Sem vendas em 7 dias.", linha)
+    linha = ""
+    Set rs = Consultar("dbo.usp_ConsultaOperacional", "@Tipo", "MINIMO", "@Inicio", Date, "@Fim", Date, "@Linhas", 5)
+    For i = 1 To 5
+        If rs.EOF Then Exit For
+        linha = linha & Texto(rs.Fields("EstoqueAtual").Value) & " un.  " & Left$(Texto(rs.Fields("Nome").Value), 21) & vbCrLf & vbCrLf
+        rs.MoveNext
+    Next i
+    rs.Close
+    Controls("uiMinimo").Caption = IIf(Len(linha) = 0, "Sem alertas.", linha)
+End Sub
 
 Private Sub cmdAbrirServicos_Click()
+    ExibirDiagnostico ""
+    DestacarMenu Me, 8
     frmServicos.Show vbModal
+    DestacarMenu Me, -1
 End Sub
 
 Private Sub cmdCategorias_Click()
+    ExibirDiagnostico ""
+    DestacarMenu Me, 5
     frmCategorias.Show vbModal
+    DestacarMenu Me, -1
 End Sub
 
 Private Sub cmdClientes_Click()
+    ExibirDiagnostico ""
+    DestacarMenu Me, 6
     frmClientes.Show vbModal
+    DestacarMenu Me, -1
 End Sub
 
 Private Sub cmdFornecedores_Click()
+    ExibirDiagnostico ""
+    DestacarMenu Me, 7
     frmFornecedores.Show vbModal
+    DestacarMenu Me, -1
 End Sub
 
 Private Sub cmdProdutos_Click()
+    ExibirDiagnostico ""
+    DestacarMenu Me, 4
     frmProdutos.Show vbModal
+    DestacarMenu Me, -1
 End Sub
 
 Private Sub cmdEstoque_Click()
+    ExibirDiagnostico ""
+    DestacarMenu Me, 2
     frmEstoque.Show vbModal
+    DestacarMenu Me, -1
     AtualizarPainel
 End Sub
 
 Private Sub cmdCaixa_Click()
+    ExibirDiagnostico ""
+    DestacarMenu Me, 1
     frmCaixa.Show vbModal
+    DestacarMenu Me, -1
     AtualizarPainel
 End Sub
 
@@ -227,7 +318,7 @@ Private Sub Form_Load()
     mVisualPronto = True
     OrganizarVisual Me
     AtualizarPainel
-    Me.Caption = "SEV - Estoque e Vendas | " & PerfilAtual
+    Me.Caption = "SEV - Sistema de Estoque e Vendas | " & PerfilAtual
     cmdUsuarios.Enabled = (PerfilAtual = "Administrador")
     cmdConfiguracoes.Enabled = (PerfilAtual = "Administrador")
     cmdProdutos.Enabled = (PerfilAtual <> "Vendedor")
@@ -236,6 +327,8 @@ Private Sub Form_Load()
     cmdClientes.Enabled = (PerfilAtual <> "Vendedor")
     cmdAbrirServicos.Enabled = (PerfilAtual <> "Vendedor")
     cmdEstoque.Enabled = (PerfilAtual <> "Vendedor")
+    cmdOperacao(2).Enabled = cmdEstoque.Enabled
+    OrganizarVisual Me
 End Sub
 Private Sub Form_Unload(Cancel As Integer)
     Dim rs As ADODB.Recordset
@@ -248,34 +341,50 @@ Private Sub Form_Unload(Cancel As Integer)
 End Sub
 
 Private Sub cmdPDV_Click()
+    ExibirDiagnostico ""
+    DestacarMenu Me, 0
     frmPDV.Show vbModal
+    DestacarMenu Me, -1
     AtualizarPainel
 End Sub
 
 Private Sub cmdConsultas_Click()
+    ExibirDiagnostico ""
+    DestacarMenu Me, 3
     frmConsultas.Show vbModal
+    DestacarMenu Me, -1
 End Sub
 
 Private Sub cmdUsuarios_Click()
+    ExibirDiagnostico ""
+    DestacarMenu Me, 9
     frmUsuarios.Show vbModal
+    DestacarMenu Me, -1
 End Sub
 
 Private Sub cmdConfiguracoes_Click()
+    ExibirDiagnostico ""
+    DestacarMenu Me, 10
     frmConfiguracoes.Show vbModal
+    DestacarMenu Me, -1
     AtualizarPainel
 End Sub
 
 Private Sub AtualizarPainel()
     Dim rs As ADODB.Recordset
     On Error GoTo Falha
+    ExibirDiagnostico ""
     Set rs = Consultar("dbo.usp_PainelResumo")
     Me.Controls("uiEstabelecimento").Caption = Texto(rs.Fields("Estabelecimento").Value)
     Me.Controls("uiValor0").Caption = Texto(rs.Fields("VendasHoje").Value)
     Me.Controls("uiValor1").Caption = "R$ " & Format$(rs.Fields("TotalHoje").Value, "#,##0.00")
     Me.Controls("uiValor2").Caption = Texto(rs.Fields("ProdutosNoMinimo").Value)
     Me.Controls("uiValor3").Caption = Texto(rs.Fields("CaixasAbertos").Value)
-    lblPainel.Caption = "Resumo atualizado às " & Format$(Now, "hh:nn")
+    Me.Controls("uiValor2").ForeColor = IIf(CLng(rs.Fields("ProdutosNoMinimo").Value) > 0, RGB(152, 83, 0), RGB(12, 108, 76))
+    Me.Controls("uiHoje").Caption = Format$(Date, "dd/mm/yyyy")
     rs.Close
+    AtualizarDetalhes
+    lblPainel.Caption = "SEV 1.3  |  " & NomeUsuarioAtual & "  |  Conectado  |  " & Format$(Now, "hh:nn:ss")
     Exit Sub
 Falha:
     lblPainel.Caption = "Não foi possível atualizar o resumo: " & Err.Description
@@ -289,8 +398,18 @@ Private Sub Form_Resize()
 End Sub
 
 Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
+    If KeyCode = vbKeyEscape Then KeyCode = 0: ExibirDiagnostico "": Exit Sub
     If Shift = 0 And KeyCode = vbKeyF9 And cmdPDV.Enabled Then
         KeyCode = 0
         cmdPDV_Click
     End If
+End Sub
+
+Private Sub cmdOperacao_Click(Index As Integer)
+    Select Case Index
+        Case 0: cmdPDV_Click
+        Case 1: cmdCaixa_Click
+        Case 2: If cmdEstoque.Enabled Then cmdEstoque_Click
+        Case 3: cmdConsultas_Click
+    End Select
 End Sub

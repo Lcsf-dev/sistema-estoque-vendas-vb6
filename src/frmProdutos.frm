@@ -1,5 +1,6 @@
 VERSION 5.00
 Begin VB.Form frmProdutos
+   Icon = "frmProdutos.frx":0000
    Caption = "Produtos"
    ClientWidth = 13000
    ClientHeight = 9000
@@ -31,7 +32,6 @@ Begin VB.Form frmProdutos
       TabIndex = 0
    End
    Begin VB.CommandButton cmdPesquisar
-      Style = 1
       Left = 3750
       Top = 600
       Width = 1500
@@ -173,7 +173,6 @@ Begin VB.Form frmProdutos
       TabIndex = 10
    End
    Begin VB.CommandButton cmdSalvar
-      Style = 1
       Left = 300
       Top = 7400
       Width = 2850
@@ -182,7 +181,6 @@ Begin VB.Form frmProdutos
       TabIndex = 11
    End
    Begin VB.CommandButton cmdNovo
-      Style = 1
       Left = 3400
       Top = 7400
       Width = 2850
@@ -191,7 +189,6 @@ Begin VB.Form frmProdutos
       TabIndex = 12
    End
    Begin VB.CommandButton cmdSituacao
-      Style = 1
       Left = 6500
       Top = 7400
       Width = 2850
@@ -200,7 +197,6 @@ Begin VB.Form frmProdutos
       TabIndex = 13
    End
    Begin VB.CommandButton cmdFechar
-      Style = 1
       Left = 9600
       Top = 7400
       Width = 2850
@@ -223,6 +219,8 @@ Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = False
 Option Explicit
 Private mVisualPronto As Boolean
+Private mInicial As String
+Private mRestaurando As Boolean
 
 Private mCodigo As Long
 Private mVersao As Variant
@@ -237,6 +235,7 @@ Private Sub Form_Load()
     CarregarOpcoes txtFornecedorID, "dbo.usp_FornecedoresListar", "FornecedorID", "NomeRazao"
     NovoRegistro
     Pesquisar
+    mInicial = EstadoEdicao(Me)
     Exit Sub
 Falha:
     ExibirErro Err.Description
@@ -246,12 +245,14 @@ Private Sub Pesquisar()
     Dim rs As ADODB.Recordset
     Set rs = Consultar("dbo.usp_ProdutosListar", "@Busca", Trim$(txtBusca.Text), "@IncluirInativos", CBool(chkInativos.Value))
     lstRegistros.Clear
+    lstRegistros.ToolTipText = "Selecione uma linha para ver os dados completos."
     Do Until rs.EOF
-        lstRegistros.AddItem CStr(rs.Fields("ProdutoID").Value) & " | " & Texto(rs.Fields("Nome").Value) & IIf(rs.Fields("Ativo").Value, "", " [INATIVO]")
+        lstRegistros.AddItem Coluna(CStr(rs.Fields("ProdutoID").Value), 5) & Coluna(Texto(rs.Fields("Nome").Value), 15) & IIf(rs.Fields("Ativo").Value, "Ativo  ", "Inativo") & "  " & Coluna(Texto(rs.Fields("EstoqueAtual").Value), 8, True)
         lstRegistros.ItemData(lstRegistros.NewIndex) = CLng(rs.Fields("ProdutoID").Value)
         rs.MoveNext
     Loop
     rs.Close
+    Controls("uiColunas").Caption = IIf(lstRegistros.ListCount = 0, "Nenhum registro encontrado.", Coluna("Cód.", 5) & Coluna("Nome", 15) & Coluna("Estado", 7) & Coluna("Saldo", 8, True))
     AtualizarRolagem Me
 End Sub
 
@@ -266,12 +267,23 @@ End Sub
 Private Sub lstRegistros_Click()
     Dim rs As ADODB.Recordset
     On Error GoTo Falha
-    If lstRegistros.ListIndex < 0 Then Exit Sub
+    Dim anterior As Long
+    If mRestaurando Or lstRegistros.ListIndex < 0 Then Exit Sub
+    If Not PodeDescartar(Me, mInicial) Then
+        mRestaurando = True
+        lstRegistros.ListIndex = -1
+        For anterior = 0 To lstRegistros.ListCount - 1
+            If lstRegistros.ItemData(anterior) = mCodigo Then lstRegistros.ListIndex = anterior: Exit For
+        Next anterior
+        mRestaurando = False
+        Exit Sub
+    End If
     Set rs = Consultar("dbo.usp_ProdutosObter", "@ID", lstRegistros.ItemData(lstRegistros.ListIndex))
     If rs.EOF Then Err.Raise vbObjectError + 1, , "Registro não encontrado."
     mCodigo = CLng(rs.Fields("ProdutoID").Value)
     mVersao = rs.Fields("Versao").Value
     mAtivo = CBool(rs.Fields("Ativo").Value)
+    ConfigurarSituacao cmdSituacao, lblRegistro, mCodigo, mAtivo
     txtNome.Text = Texto(rs.Fields("Nome").Value)
     txtCodigoBarras.Text = Texto(rs.Fields("CodigoBarras").Value)
     SelecionarOpcao txtCategoriaID, rs.Fields("CategoriaID").Value
@@ -282,6 +294,7 @@ Private Sub lstRegistros_Click()
     lblSaldo.Caption = "Estoque atual: " & Texto(rs.Fields("EstoqueAtual").Value) & ". Use Entrada / ajuste para movimentar."
     lblRegistro.Caption = "Código " & CStr(mCodigo) & IIf(mAtivo, " - ativo", " - inativo")
     rs.Close
+    mInicial = EstadoEdicao(Me)
     Exit Sub
 Falha:
     NovoRegistro
@@ -316,6 +329,7 @@ Private Sub cmdSituacao_Click()
     Dim rs As ADODB.Recordset
     On Error GoTo Falha
     If mCodigo = 0 Then Err.Raise vbObjectError + 3, , "Selecione um registro na lista."
+    If Not PodeDescartar(Me, mInicial) Then Exit Sub
     If MsgBox(IIf(mAtivo, "Desativar", "Ativar") & " este cadastro?", vbQuestion + vbYesNo, "SEV") <> vbYes Then Exit Sub
     Set rs = Consultar("dbo.usp_ProdutosSituacao", "@ID", mCodigo, "@Ativo", Not mAtivo, "@Versao", mVersao)
     rs.Close
@@ -328,6 +342,7 @@ End Sub
 
 Private Sub NovoRegistro()
     mCodigo = 0: mVersao = Null: mAtivo = True
+    ConfigurarSituacao cmdSituacao, lblRegistro, mCodigo, mAtivo
     lblRegistro.Caption = "Novo cadastro"
     lblSaldo.Caption = "Estoque atual: 0. Use Entrada / ajuste para movimentar."
     txtNome.Text = ""
@@ -337,9 +352,12 @@ Private Sub NovoRegistro()
     txtPrecoCusto.Text = "0"
     txtPrecoVenda.Text = "0"
     txtEstoqueMinimo.Text = "0"
+    mInicial = EstadoEdicao(Me)
 End Sub
 
 Private Sub cmdNovo_Click()
+    If Not PodeDescartar(Me, mInicial) Then Exit Sub
+    lstRegistros.ListIndex = -1
     NovoRegistro
 End Sub
 
@@ -353,6 +371,7 @@ Private Sub Form_Resize()
 End Sub
 
 Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
+    If KeyCode = vbKeyEscape And Shift = 0 Then KeyCode = 0: Unload Me: Exit Sub
     If Shift <> 0 Then Exit Sub
     If KeyCode = vbKeyF3 And cmdPesquisar.Enabled Then
         KeyCode = 0
@@ -366,4 +385,9 @@ Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
         KeyCode = 0
         cmdNovo_Click
     End If
+End Sub
+
+Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
+    If Not mVisualPronto Then Exit Sub
+    If Not PodeDescartar(Me, mInicial) Then Cancel = 1
 End Sub

@@ -1,5 +1,6 @@
 VERSION 5.00
 Begin VB.Form frmLogin
+   Icon = "frmLogin.frx":0000
    Caption = "SEV - Acesso"
    ClientWidth = 5500
    ClientHeight = 6000
@@ -14,6 +15,22 @@ Begin VB.Form frmLogin
       Weight = 400
       Charset = 0
    EndProperty
+   Begin VB.CheckBox chkMostrar
+      Caption = "&Mostrar senha"
+      Left = 0
+      Top = 0
+      Width = 2600
+      Height = 375
+      TabIndex = 5
+   End
+   Begin VB.Image uiLogo
+      Picture = "frmLogin.frx":3AFA
+      Stretch = -1
+      Left = 0
+      Top = 0
+      Width = 300
+      Height = 300
+   End
    Begin VB.Label lblNome
       Left = 400
       Top = 300
@@ -81,7 +98,6 @@ Begin VB.Form frmLogin
       TabIndex = 3
    End
    Begin VB.CommandButton cmdEntrar
-      Style = 1
       Left = 400
       Top = 4100
       Width = 1900
@@ -94,7 +110,7 @@ Begin VB.Form frmLogin
       Top = 4800
       Width = 4600
       Height = 900
-      Caption = "No primeiro acesso, crie o administrador com uma senha de pelo menos 12 caracteres."
+      Caption = "No primeiro acesso, crie o administrador com uma senha de pelo menos 8 caracteres."
    End
 End
 Attribute VB_Name = "frmLogin"
@@ -104,6 +120,7 @@ Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = False
 Option Explicit
 Private mVisualPronto As Boolean
+Private mInicial As String
 
 Private mPrimeiro As Boolean
 Private Sub Form_Load()
@@ -113,17 +130,27 @@ Private Sub Form_Load()
     mVisualPronto = True
     OrganizarVisual Me
     Set rs = Consultar("dbo.usp_LoginPreparar", "@Usuario", "")
+    Controls("uiEstado").Caption = "SEV 1.3  |  Conectado"
     mPrimeiro = CBool(rs.Fields("PrimeiroAcesso").Value)
     rs.Close
     txtNome.Enabled = mPrimeiro: txtConfirmacao.Enabled = mPrimeiro
     txtNome.Visible = mPrimeiro: lblNome.Visible = mPrimeiro
     txtConfirmacao.Visible = mPrimeiro: lblConfirmacao.Visible = mPrimeiro
     OrganizarVisual Me
+    If Not mPrimeiro Then Me.Height = 580 * 15
     If mPrimeiro Then cmdEntrar.Caption = "Criar administrador" Else lblAviso.Caption = "Entre com seu usuário e senha."
+    mInicial = EstadoEdicao(Me)
     Exit Sub
 Falha:
+    Controls("uiEstado").Caption = "SEV 1.3  |  Conexão indisponível"
     ExibirErro Err.Description
 End Sub
+
+Private Sub chkMostrar_Click()
+    txtSenha.PasswordChar = IIf(chkMostrar.Value = vbChecked, "", "*")
+    txtConfirmacao.PasswordChar = txtSenha.PasswordChar
+End Sub
+
 Private Sub cmdEntrar_Click()
     Dim rs As ADODB.Recordset, salt As String, prova As String
     On Error GoTo Falha
@@ -147,6 +174,7 @@ Private Sub cmdEntrar_Click()
     NomeUsuarioAtual = Trim$(txtUsuario.Text)
     rs.Close
     txtSenha.Text = "": txtConfirmacao.Text = "": prova = ""
+    mInicial = EstadoEdicao(Me)
     frmPrincipal.Show
     Unload Me
     Exit Sub
@@ -158,4 +186,13 @@ End Sub
 
 Private Sub Form_Resize()
     If mVisualPronto And Me.WindowState <> vbMinimized Then OrganizarVisual Me
+End Sub
+
+Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
+    If KeyCode = vbKeyEscape And Shift = 0 Then KeyCode = 0: Unload Me: Exit Sub
+End Sub
+
+Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
+    If Not mVisualPronto Then Exit Sub
+    If Not PodeDescartar(Me, mInicial) Then Cancel = 1
 End Sub
