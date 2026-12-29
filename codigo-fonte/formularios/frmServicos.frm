@@ -270,60 +270,9 @@ TratarErro:
 End Sub
 
 Private Function LerPreco(ByVal texto As String, ByRef preco As Currency) As Boolean
-    Dim indice As Long
-    Dim caractere As String
-    Dim encontrouSeparador As Boolean
-    Dim casasDecimais As Long
-    Dim digitosInteiros As Long
-    Dim valor As Variant
-
+    ' A tela de serviços mantém a mensagem e o foco próprios em caso de preço inválido.
     On Error GoTo Invalido
-
-    texto = Trim$(texto)
-    If Len(texto) = 0 Then
-        Exit Function
-    End If
-    valor = CDec(0)
-
-    ' Aceita vírgula ou ponto decimal, mas não agrupamento de milhares.
-    For indice = 1 To Len(texto)
-        caractere = Mid$(texto, indice, 1)
-        If caractere >= "0" And caractere <= "9" Then
-            valor = valor * 10 + (Asc(caractere) - Asc("0"))
-            If encontrouSeparador Then
-                casasDecimais = casasDecimais + 1
-                If casasDecimais > 2 Then
-                    Exit Function
-                End If
-            Else
-                digitosInteiros = digitosInteiros + 1
-            End If
-        ElseIf caractere = "," Or caractere = "." Then
-            If encontrouSeparador Then
-                Exit Function
-            End If
-            If digitosInteiros = 0 Then
-                Exit Function
-            End If
-            encontrouSeparador = True
-        Else
-            Exit Function
-        End If
-    Next indice
-
-    If encontrouSeparador And casasDecimais = 0 Then
-        Exit Function
-    End If
-    If casasDecimais = 1 Then
-        valor = valor / CDec(10)
-    End If
-    If casasDecimais = 2 Then
-        valor = valor / CDec(100)
-    End If
-    If valor > CDec(9999999999.99@) Then
-        Exit Function
-    End If
-    preco = CCur(valor)
+    preco = Dinheiro(texto)
     LerPreco = True
     Exit Function
 
@@ -408,21 +357,11 @@ Private Sub lstRegistros_Click()
 
     On Error GoTo Falha
 
-    Dim indiceAnterior As Long
-
     If mRestaurandoSelecao Or lstRegistros.ListIndex < 0 Then
         Exit Sub
     End If
     If Not PodeDescartar(Me, mEstadoInicial) Then
-        mRestaurandoSelecao = True
-        lstRegistros.ListIndex = -1
-        For indiceAnterior = 0 To lstRegistros.ListCount - 1
-            If lstRegistros.ItemData(indiceAnterior) = mCodigoRegistro Then
-                lstRegistros.ListIndex = indiceAnterior
-                Exit For
-            End If
-        Next indiceAnterior
-        mRestaurandoSelecao = False
+        RestaurarSelecao lstRegistros, mCodigoRegistro, mRestaurandoSelecao
         Exit Sub
     End If
     Set registros = Consultar("dbo.usp_ServicosObter", "@ID", lstRegistros.ItemData(lstRegistros.ListIndex))

@@ -239,21 +239,11 @@ Private Sub lstRegistros_Click()
 
     On Error GoTo Falha
 
-    Dim indiceAnterior As Long
-
     If mRestaurandoSelecao Or lstRegistros.ListIndex < 0 Then
         Exit Sub
     End If
     If Not PodeDescartar(Me, mEstadoInicial) Then
-        mRestaurandoSelecao = True
-        lstRegistros.ListIndex = -1
-        For indiceAnterior = 0 To lstRegistros.ListCount - 1
-            If lstRegistros.ItemData(indiceAnterior) = mCodigoRegistro Then
-                lstRegistros.ListIndex = indiceAnterior
-                Exit For
-            End If
-        Next indiceAnterior
-        mRestaurandoSelecao = False
+        RestaurarSelecao lstRegistros, mCodigoRegistro, mRestaurandoSelecao
         Exit Sub
     End If
     Set registros = Consultar("dbo.usp_ClientesObter", "@ID", lstRegistros.ItemData(lstRegistros.ListIndex))

@@ -5,6 +5,7 @@ Public Function Consultar(ByVal procedimento As String, ParamArray argumentos() 
     Dim conexaoBanco As ADODB.Connection
     Dim comando As ADODB.Command
     Dim registros As ADODB.Recordset
+    Dim parametro As ADODB.Parameter
     Dim indiceItem As Long, etapa As String, operacao As String
     Dim numero As Long, descricao As String
     Dim inicio As Double
@@ -26,8 +27,6 @@ Public Function Consultar(ByVal procedimento As String, ParamArray argumentos() 
     comando.CommandTimeout = 30
     etapa = "parametros"
     comando.Parameters.Refresh
-    Dim parametro As ADODB.Parameter
-
     ' O servidor valida a sessão e as permissões mesmo quando o botão está habilitado.
     For Each parametro In comando.Parameters
         If LCase$(parametro.Name) = "@token" Then
@@ -45,10 +44,10 @@ Public Function Consultar(ByVal procedimento As String, ParamArray argumentos() 
                 End If
             End If
         End If
-        If comando.Parameters(CStr(argumentos(indiceItem))).Type = adGUID And Not IsNull(argumentos(indiceItem + 1)) Then
-            comando.Parameters(CStr(argumentos(indiceItem))).Value = "{" & Replace(Replace(CStr(argumentos(indiceItem + 1)), "{", ""), "}", "") & "}"
+        If parametro.Type = adGUID And Not IsNull(argumentos(indiceItem + 1)) Then
+            parametro.Value = "{" & Replace(Replace(CStr(argumentos(indiceItem + 1)), "{", ""), "}", "") & "}"
         Else
-            comando.Parameters(CStr(argumentos(indiceItem))).Value = argumentos(indiceItem + 1)
+            parametro.Value = argumentos(indiceItem + 1)
         End If
     Next indiceItem
     Set registros = New ADODB.Recordset
@@ -167,71 +166,6 @@ End Function
 Public Sub ExibirErro(ByVal descricao As String)
     MsgBox descricao, vbExclamation, "SEV - Atenção"
 End Sub
-
-Public Sub CarregarOpcoes(ByVal lista As ComboBox, ByVal procedimento As String, ByVal chave As String, ByVal descricao As String)
-    Dim registros As ADODB.Recordset
-
-    Set registros = Consultar(procedimento, "@IncluirInativos", True)
-    lista.Clear
-    lista.AddItem "(Não informado)"
-    lista.ItemData(lista.NewIndex) = 0
-    Do Until registros.EOF
-        lista.AddItem Texto(registros.Fields(descricao).Value) & IIf(registros.Fields("Ativo").Value, "", " [INATIVO]")
-        lista.ItemData(lista.NewIndex) = CLng(registros.Fields(chave).Value)
-        registros.MoveNext
-    Loop
-    registros.Close
-    lista.ListIndex = 0
-End Sub
-
-Public Sub SelecionarOpcao(ByVal lista As ComboBox, ByVal valor As Variant)
-    Dim indiceItem As Long
-
-    lista.ListIndex = 0
-    If IsNull(valor) Then
-        Exit Sub
-    End If
-    For indiceItem = 0 To lista.ListCount - 1
-        If lista.ItemData(indiceItem) = CLng(valor) Then
-            lista.ListIndex = indiceItem
-            Exit Sub
-        End If
-    Next indiceItem
-    Err.Raise vbObjectError + 212, , "Referência não encontrada na lista. Atualize o cadastro."
-End Sub
-
-Public Function IDOpcional(ByVal lista As ComboBox) As Variant
-    IDOpcional = Null
-    If lista.ListIndex >= 0 Then
-        If lista.ItemData(lista.ListIndex) <> 0 Then
-            IDOpcional = lista.ItemData(lista.ListIndex)
-        End If
-    End If
-End Function
-
-Public Sub PopularLista(ByVal lista As ComboBox, ByVal registros As ADODB.Recordset, ByVal chave As String, ByVal nome As String, Optional ByVal vazio As Boolean = False)
-    lista.Clear
-    If vazio Then
-        lista.AddItem "(Não informado)"
-        lista.ItemData(lista.NewIndex) = 0
-    End If
-    Do Until registros.EOF
-        lista.AddItem Texto(registros.Fields(chave).Value) & " - " & Texto(registros.Fields(nome).Value)
-        lista.ItemData(lista.NewIndex) = CLng(registros.Fields(chave).Value)
-        registros.MoveNext
-    Loop
-    If lista.ListCount > 0 Then
-        lista.ListIndex = 0
-    End If
-    registros.Close
-End Sub
-
-Public Function CodigoLista(ByVal lista As ComboBox) As Long
-    If lista.ListIndex < 0 Then
-        Err.Raise vbObjectError + 220, , "Selecione uma opção na lista."
-    End If
-    CodigoLista = lista.ItemData(lista.ListIndex)
-End Function
 
 Public Function DataDigitada(ByVal entrada As String) As Date
     Dim partes() As String, dia As Long, mes As Long, ano As Long, resultado As Date

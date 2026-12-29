@@ -6,6 +6,7 @@ Form=formularios\frmServicos.frm
 Module=modServicos; modulos\modServicos.bas
 Module=modConexao; modulos\modConexao.bas
 Module=modDados; modulos\modDados.bas
+Module=modControles; modulos\modControles.bas
 Module=modInterface; modulos\modInterface.bas
 Form=formularios\frmCategorias.frm
 Form=formularios\frmClientes.frm

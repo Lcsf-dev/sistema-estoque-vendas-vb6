@@ -831,33 +831,6 @@ Private Sub Cabecalho(ByVal formulario As Form, ByVal nome As String, ByVal list
     formulario.Controls(nome).ForeColor = AZUL
 End Sub
 
-Public Function EstadoEdicao(ByVal formulario As Form) As String
-    Dim controle As Control, valor As String
-
-    For Each controle In formulario.Controls
-        valor = ""
-        Select Case controle.Name
-            Case "txtBusca", "chkInativos", "chkMostrar", "txtDetalhes", "txtInicio", "txtFim", "txtVenda"
-                ' Filtros não alteram o cadastro.
-            Case "txtSenha", "txtConfirmacao"
-                valor = CStr(Len(controle.Text))
-            Case Else
-                If TypeOf controle Is TextBox Then
-                    valor = controle.Text
-                End If
-                If TypeOf controle Is CheckBox Then
-                    valor = CStr(controle.Value)
-                End If
-                If TypeOf controle Is ComboBox And (formulario.Name = "frmUsuarios" Or formulario.Name = "frmProdutos") Then
-                    valor = CStr(controle.ListIndex)
-                End If
-        End Select
-        If Len(valor) > 0 Then
-            EstadoEdicao = EstadoEdicao & controle.Name & "=" & Len(valor) & ":" & valor
-        End If
-    Next controle
-End Function
-
 Public Function Coluna(ByVal valor As String, ByVal largura As Long, Optional ByVal direita As Boolean = False) As String
     Dim espacos As String
 
@@ -883,13 +856,6 @@ Public Sub ConfigurarSituacao(ByVal botao As CommandButton, ByVal rotuloEstado A
         rotuloEstado.ForeColor = TEXTO
     End If
 End Sub
-
-Public Function PodeDescartar(ByVal formulario As Form, ByVal estado As String) As Boolean
-    PodeDescartar = (EstadoEdicao(formulario) = estado)
-    If Not PodeDescartar Then
-        PodeDescartar = (MsgBox("Descartar as alterações não salvas?", vbQuestion + vbYesNo + vbDefaultButton2, "SEV - Confirmar") = vbYes)
-    End If
-End Function
 
 Private Sub CriarIcone(ByVal formulario As Form, ByVal nome As String)
     Dim icone As VB.PictureBox

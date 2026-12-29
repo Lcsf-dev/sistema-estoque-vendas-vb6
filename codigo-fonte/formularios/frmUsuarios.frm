@@ -177,21 +177,11 @@ End Sub
 Private Sub lstUsuarios_Click()
     On Error GoTo Falha
 
-    Dim indiceAnterior As Long
-
     If mRestaurandoSelecao Or lstUsuarios.ListIndex < 0 Then
         Exit Sub
     End If
     If Not PodeDescartar(Me, mEstadoInicial) Then
-        mRestaurandoSelecao = True
-        lstUsuarios.ListIndex = -1
-        For indiceAnterior = 0 To lstUsuarios.ListCount - 1
-            If lstUsuarios.ItemData(indiceAnterior) = mCodigoRegistro Then
-                lstUsuarios.ListIndex = indiceAnterior
-                Exit For
-            End If
-        Next indiceAnterior
-        mRestaurandoSelecao = False
+        RestaurarSelecao lstUsuarios, mCodigoRegistro, mRestaurandoSelecao
         Exit Sub
     End If
     mUsuarios.MoveFirst
