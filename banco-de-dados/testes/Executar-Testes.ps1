@@ -37,6 +37,47 @@ function Verificar-Resultado([bool]$condicao, [string]$nome) {
     Write-Output "OK: $nome"
 }
 
+function Ler-Resultados([System.Data.SqlClient.SqlCommand]$comando) {
+    $dados = New-Object System.Data.DataSet
+    $adaptador = New-Object System.Data.SqlClient.SqlDataAdapter $comando
+    try {
+        [void]$adaptador.Fill($dados)
+        return , $dados
+    } finally {
+        $adaptador.Dispose()
+    }
+}
+
+function Consultar-Arquivo([string]$caminho) {
+    $comando = $conexaoBanco.CreateCommand()
+    try {
+        $comando.CommandTimeout = 120
+        $comando.CommandText = Get-Content -LiteralPath (Join-Path $PSScriptRoot $caminho) -Raw -Encoding UTF8
+        return , (Ler-Resultados $comando)
+    } finally {
+        $comando.Dispose()
+    }
+}
+
+function Verificar-VendasPorPeriodo([int]$quantidade, [decimal]$valor, [int]$produtos) {
+    $relatorio = Consultar-Arquivo '..\consultas\VendasPorPeriodo.sql'
+    $vendedores = $relatorio.Tables[0].Rows
+    $itens = $relatorio.Tables[1]
+    $servicos = $itens.Select("TipoItem = 'S'")
+    $mercadorias = $itens.Select("TipoItem = 'P'")
+
+    Verificar-Resultado (
+        $vendedores.Count -eq 1 -and $vendedores[0].QuantidadeVendas -eq $quantidade -and
+        $vendedores[0].ValorLiquido -eq $valor -and $vendedores[0].TicketMedio -eq ($valor / $quantidade)
+    ) "Vendas por período com $quantidade venda(s) finalizada(s)"
+    Verificar-Resultado (
+        $itens.Rows.Count -eq (1 + $produtos) -and $mercadorias.Count -eq $produtos -and
+        (!$produtos -or ($mercadorias[0].Quantidade -eq 1 -and $mercadorias[0].ValorBrutoDosItens -eq 20)) -and
+        $servicos.Count -eq 1 -and $servicos[0].Quantidade -eq $quantidade -and
+        $servicos[0].ValorBrutoDosItens -eq (15 * $quantidade)
+    ) "Itens por período com $produtos produto(s) e $quantidade serviço(s)"
+}
+
 function Executar-Procedimento([string]$nome, [hashtable]$valores) {
     $comando = $conexaoBanco.CreateCommand()
     $comando.CommandType = 'StoredProcedure'
@@ -58,9 +99,7 @@ function Executar-Procedimento([string]$nome, [hashtable]$valores) {
             $comando.Parameters['@'+$chaveParametro].Value = $valores[$chaveParametro]
         }
     }
-    $dados = New-Object System.Data.DataSet
-    $adaptador = New-Object System.Data.SqlClient.SqlDataAdapter $comando
-    [void]$adaptador.Fill($dados)
+    $dados = Ler-Resultados $comando
     if ($comando.Parameters.Contains('@ServicoID')) {
         $script:servico = [int]$comando.Parameters['@ServicoID'].Value
     }
@@ -179,7 +218,7 @@ try {
         }
     } else {
         # A estrutura e o registro da versão precisam ser confirmados juntos.
-    $transacao = $conexaoBanco.BeginTransaction()
+        $transacao = $conexaoBanco.BeginTransaction()
         try {
             $sql = Get-Content (Join-Path $PSScriptRoot '..\migracoes\007_Confiabilidade.sql') -Raw -Encoding UTF8
             foreach ($lote in [regex]::Split($sql, '(?im)^\s*GO\s*\r?$')) {
@@ -218,7 +257,8 @@ try {
     Verificar-Resultado ((Obter-ValorSql "SELECT EstoqueAtual FROM dbo.Produtos WHERE ProdutoID=$produto") -eq 9) 'Venda baixa somente produto'
     Verificar-Resultado ((Obter-ValorSql "SELECT TotalVenda FROM dbo.Vendas WHERE VendaID=$codigoVenda") -eq 35) 'Venda mista total 35'
     Verificar-Resultado ((Obter-ValorSql "SELECT SUM(Troco) FROM dbo.PagamentosVenda WHERE VendaID=$codigoVenda") -eq 30) 'Troco 30'
-    $null = Executar-Procedimento 'usp_FinalizarVenda' $venda
+    $repeticao = Executar-Procedimento 'usp_FinalizarVenda' $venda
+    Verificar-Resultado ($repeticao.Tables[0].Rows[0].VendaID -eq $codigoVenda) 'Repetição retorna o mesmo código de venda'
     Verificar-Resultado ((Obter-ValorSql 'SELECT COUNT(*) FROM dbo.Vendas') -eq 1) 'Repetição não duplica venda'
     $resumo = Executar-Procedimento 'usp_CaixaResumo' @{
         CaixaID = $caixa
@@ -265,6 +305,8 @@ try {
     $venda.Pagamentos = "<pagamentos><pagamento forma='CREDITO' valor='15' recebido='15'/></pagamentos>"
     $null = Executar-Procedimento 'usp_FinalizarVenda' $venda
     Verificar-Resultado ((Obter-ValorSql "SELECT EstoqueAtual FROM dbo.Produtos WHERE ProdutoID=$produto") -eq 9) 'Venda só de serviço preserva estoque'
+    # Duas parcelas na venda mista não podem multiplicar itens ou valores.
+    Verificar-VendasPorPeriodo -quantidade 2 -valor 50 -produtos 1
     $filtros = @{
         Tipo = 'VENDAS'
         Inicio = (Get-Date).Date.AddDays(-1)
@@ -329,7 +371,13 @@ try {
         Versao = $versao
         Nome = 'Sobrescrita indevida'
     } 50100
-    Verificar-Resultado ((Obter-ValorSql "SELECT COUNT(*) FROM dbo.Auditoria WHERE Entidade='Categorias' AND Detalhes LIKE '%Categoria de teste%'") -ge 1) 'Auditoria preserva valores anteriores'
+    # A inclusão também contém o nome original. Exija a alteração deste registro.
+    $historico = Obter-ValorSql @"
+SELECT COUNT(*) FROM dbo.Auditoria
+WHERE Entidade = N'Categorias' AND RegistroID = $categoria AND Acao = N'Cadastro alterado'
+    AND Detalhes LIKE N'Antes: %"Nome":"Categoria de teste"%; Depois: %"Nome":"Categoria alterada"%'
+"@
+    Verificar-Resultado ($historico -eq 1) 'Auditoria registra o nome anterior e o novo na mesma alteração'
     $null = Executar-Procedimento 'usp_UsuariosSalvar' @{
         ID = 0
         Nome = 'Vendedor de teste'
@@ -350,12 +398,16 @@ try {
     Confirmar-Recusa 'usp_ReconciliarVenda' @{
         Chave = $chave
     } 50701
-    # As consultas devem funcionar com os mesmos objetos da instalação atualizada.
-    foreach ($caminho in '..\diagnostico\ConferirEstrutura.sql', '..\consultas\VendasPorPeriodo.sql') {
-        Executar-ComandoSql (Get-Content -LiteralPath (Join-Path $PSScriptRoot $caminho) -Raw -Encoding UTF8)
-        Write-Output "OK: $caminho"
-    }
+    $estrutura = Consultar-Arquivo '..\diagnostico\ConferirEstrutura.sql'
+    $objetos = $estrutura.Tables[2]
+    Verificar-Resultado (
+        $estrutura.Tables[0].Rows[0].BancoAtual -eq $banco -and
+        $objetos.Select("Objeto = 'HistoricoMigracoes' AND Tipo = 'USER_TABLE'").Count -eq 1 -and
+        $objetos.Select("Objeto = 'usp_ReconciliarVenda' AND Tipo = 'SQL_STORED_PROCEDURE'").Count -eq 1
+    ) 'Diagnóstico identifica o banco temporário e os objetos da versão 007'
 
+    # Só a venda de serviço continua válida depois do cancelamento.
+    Verificar-VendasPorPeriodo -quantidade 1 -valor 15 -produtos 0
     $sql = Get-Content (Join-Path $PSScriptRoot '..\diagnostico\Conciliar.sql') -Raw -Encoding UTF8
     Verificar-Resultado ($null -eq (Obter-ValorSql $sql)) 'Conciliação após venda e cancelamento'
     Confirmar-Recusa 'usp_CategoriasSalvar' @{
