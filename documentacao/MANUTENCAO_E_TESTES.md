@@ -42,7 +42,7 @@ O script usa autenticação Windows, `COPY_ONLY`, `CHECKSUM` e `RESTORE VERIFYON
 
 4. O DBA deve associar a conta operacional Windows mapeada no banco a `sev_operacao`. A função permite executar as procedures da aplicação e não concede acesso direto a tabelas. Remova privilégios herdados indevidos em mudança separada e autorizada. A conta de instalação fica separada. `sev_backup` permite executar a procedure de backup e ainda exige perfil Administrador no aplicativo e direitos SQL para backup e verificação. Não conceda sysadmin à conta operacional.
 5. Abra `compilacao\SistemaEstoqueVendas.exe` ou execute `.\Instalar-SEV.ps1` para copiar o EXE e criar um novo atalho do usuário. Confira `sev.ini` ao lado do EXE. O padrão sem arquivo é `.\SQLEXPRESS` e `SEV_DB_1.3`. O exemplo aceita servidor, instância nomeada e banco, sem credenciais. Para rede, use o nome DNS presente no certificado, cadeia confiável e certificado válido no SQL Server. O aplicativo exige criptografia e só confia sem validar a cadeia ao usar ponto como servidor local. A confiança local limita a autenticação da identidade do servidor.
-6. Antes de liberar gravações, confira esquema 007 no diagnóstico, contagens e saldos. Execute `banco-de-dados/diagnostico/002_Conciliar.sql` no banco correto com leitor autorizado, sem escrita concorrente.
+6. Antes de liberar gravações, confira esquema 007 no diagnóstico, contagens e saldos. Execute `banco-de-dados/diagnostico/Conciliar.sql` no banco correto com leitor autorizado, sem escrita concorrente.
 
 ## Retorno
 
@@ -101,7 +101,7 @@ Anote horário, estação, tela, versão, ação e resultado esperado. No painel
 1. Pare a venda e mantenha o mesmo usuário, estação, perfil Windows e banco. Não exclua `venda_<id>.pendente`. Não refaça o pedido em outro terminal.
 2. Compare horário, rotina, etapa, código ADO/SQL e GUID no log. Quando o processo é encerrado abruptamente, pode haver apenas o arquivo pendente. A primeira linha identifica o banco e a segunda guarda a chave.
 3. Após restabelecer a conexão, use Finalizar ou reabra o PDV. A procedure de reconciliação aguarda a trava da venda. Se não existir registro, encerra a chave para recusar envios tardios. Não reenvia os dados.
-4. Para investigação autorizada, vincule `@Chave` como uniqueidentifier à consulta abaixo na base de origem. Execute também [a conciliação](../banco-de-dados/diagnostico/002_Conciliar.sql).
+4. Para investigação autorizada, vincule `@Chave` como uniqueidentifier à consulta abaixo na base de origem. Execute também [a conciliação](../banco-de-dados/diagnostico/Conciliar.sql).
 
 ```sql
 SELECT VendaID, NumeroVenda, Status, TotalVenda,
@@ -128,7 +128,7 @@ Execute `./banco-de-dados/testes/Executar-Testes.ps1` a partir do repositório. 
 
 O script instala até a 006 e testa a atualização para a 007 com dados fictícios. Uma falha lança uma exceção e encerra com erro. A limpeza no bloco `finally` remove exclusivamente o banco criado pelo script de testes. Use `-ConservarBanco` para inspecionar o resultado no SSMS.
 
-As credenciais são fictícias. Os testes de serviço em [001_TestarValidacoesServico.sql](../banco-de-dados/testes/001_TestarValidacoesServico.sql) criam uma sessão e desfazem cada tentativa dentro da própria transação. A derivação de senha no VB6 é uma verificação separada.
+As credenciais são fictícias. Os testes de serviço em [TestarValidacoesServico.sql](../banco-de-dados/testes/TestarValidacoesServico.sql) criam uma sessão e desfazem cada tentativa dentro da própria transação. A derivação de senha no VB6 é uma verificação separada.
 
 ### Cobertura da versão 1.3
 

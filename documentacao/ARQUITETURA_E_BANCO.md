@@ -61,7 +61,7 @@ Dinheiro, PIX e cartões são discriminados para que pagamentos eletrônicos nã
 
 ### 4. Relatórios com cardinalidade explícita
 
-Uma venda pode ter vários itens e vários pagamentos. Somar depois de juntar essas duas coleções diretamente pode multiplicar valores. A [consulta por período](../banco-de-dados/consultas/001_VendasPorPeriodo.sql) mantém consultas separadas para totais de vendas e totais de itens, sem juntar pagamentos aos itens. O exemplo demonstra a decisão de modelagem da consulta, sem alegar medição de desempenho.
+Uma venda pode ter vários itens e vários pagamentos. Somar depois de juntar essas duas coleções diretamente pode multiplicar valores. A [consulta por período](../banco-de-dados/consultas/VendasPorPeriodo.sql) mantém consultas separadas para totais de vendas e totais de itens, sem juntar pagamentos aos itens. O exemplo demonstra a decisão de modelagem da consulta, sem alegar medição de desempenho.
 
 ### 5. Acesso e limites de segurança
 
@@ -87,7 +87,7 @@ Foram preservados `modConexao.AbrirConexao`, `modServicos.InserirServico`, o for
 
 Os procedimentos, gatilhos e visões são definidos nas próprias migrações. A migração 004 é a fonte de `usp_ServicoInserir`. A ordem de execução respeita as dependências entre sessões e cadastros.
 
-A pasta `migracoes/` reúne a estrutura inicial (`001`) e as alterações `002` a `007`. Preserve os números publicados e siga a ordem da tabela. O [instalador SQLCMD](../banco-de-dados/InstalarBanco.sql) apenas chama esses arquivos. Consultas, diagnóstico e testes têm séries independentes de três dígitos, iniciadas em `001`.
+A pasta `migracoes/` reúne a estrutura inicial (`001`) e as alterações `002` a `007`. Preserve os números publicados e siga a ordem da tabela. O [instalador SQLCMD](../banco-de-dados/InstalarBanco.sql) apenas chama esses arquivos. Reserve os prefixos numéricos para scripts com ordem de execução, dependência ou versão obrigatória. Consultas, diagnósticos e testes independentes usam nomes descritivos sem numeração.
 
 ### Ordem de instalação
 
@@ -125,7 +125,7 @@ A estrutura inicial cria 16 tabelas. A 003 inclui sessões e a 007 acrescenta du
 - Índices únicos e filtrados protegem regras específicas, além das validações nas procedures.
 - Os índices da estrutura devem ser avaliados com planos de execução e volume real antes de qualquer promessa de desempenho.
 
-O [diagnóstico somente leitura](../banco-de-dados/diagnostico/001_ConferirEstrutura.sql) lista objetos, CHECKs, FKs e índices. Ele não instala nem corrige estruturas.
+O [diagnóstico somente leitura](../banco-de-dados/diagnostico/ConferirEstrutura.sql) lista objetos, CHECKs, FKs e índices. Ele não instala nem corrige estruturas.
 
 ### Dados iniciais e dados de operação
 

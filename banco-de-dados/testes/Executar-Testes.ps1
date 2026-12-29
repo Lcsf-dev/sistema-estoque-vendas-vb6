@@ -101,7 +101,7 @@ try {
     }
     $script:identificadorSessao = [Guid]$autenticacao.Tables[0].Rows[0].Token
     Verificar-Resultado ($script:identificadorSessao -ne [Guid]::Empty) 'Administrador e sessão'
-    Executar-ComandoSql (Get-Content -LiteralPath (Join-Path $PSScriptRoot '001_TestarValidacoesServico.sql') -Raw -Encoding UTF8)
+    Executar-ComandoSql (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'TestarValidacoesServico.sql') -Raw -Encoding UTF8)
     Write-Output 'OK: nome, preço e duração inválidos rejeitados com sessão autenticada'
     $null = Executar-Procedimento 'usp_CategoriasSalvar' @{
         ID = 0
@@ -351,12 +351,12 @@ try {
         Chave = $chave
     } 50701
     # As consultas devem funcionar com os mesmos objetos da instalação atualizada.
-    foreach ($caminho in '..\diagnostico\001_ConferirEstrutura.sql', '..\consultas\001_VendasPorPeriodo.sql') {
+    foreach ($caminho in '..\diagnostico\ConferirEstrutura.sql', '..\consultas\VendasPorPeriodo.sql') {
         Executar-ComandoSql (Get-Content -LiteralPath (Join-Path $PSScriptRoot $caminho) -Raw -Encoding UTF8)
         Write-Output "OK: $caminho"
     }
 
-    $sql = Get-Content (Join-Path $PSScriptRoot '..\diagnostico\002_Conciliar.sql') -Raw -Encoding UTF8
+    $sql = Get-Content (Join-Path $PSScriptRoot '..\diagnostico\Conciliar.sql') -Raw -Encoding UTF8
     Verificar-Resultado ($null -eq (Obter-ValorSql $sql)) 'Conciliação após venda e cancelamento'
     Confirmar-Recusa 'usp_CategoriasSalvar' @{
         ID = 0
