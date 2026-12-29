@@ -24,9 +24,6 @@ Public Function Consultar(ByVal procedimento As String, ParamArray argumentos() 
     comando.CommandText = procedimento
     comando.CommandType = adCmdStoredProc
     comando.CommandTimeout = 30
-    If LCase$(procedimento) = "dbo.usp_backupcriar" Then
-        comando.CommandTimeout = 600
-    End If
     etapa = "parametros"
     comando.Parameters.Refresh
     Dim parametro As ADODB.Parameter
@@ -165,14 +162,6 @@ Public Function Inteiro(ByVal entrada As String, Optional ByVal minimo As Long =
 
 Invalido:
     Err.Raise vbObjectError + 211, , "Informe um número inteiro válido."
-End Function
-
-Public Function OpcionalInteiro(ByVal entrada As String) As Variant
-    If Len(Trim$(entrada)) = 0 Then
-        OpcionalInteiro = Null
-    Else
-        OpcionalInteiro = Inteiro(entrada, 1)
-    End If
 End Function
 
 Public Sub ExibirErro(ByVal descricao As String)

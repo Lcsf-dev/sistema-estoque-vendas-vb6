@@ -449,7 +449,7 @@ End Sub
 
 Private Sub cmdExportar_Click()
     Dim fluxo As ADODB.Stream, conteudo As String, linha As String, valor As String
-    Dim campoConsulta As ADODB.Field, caminho As String, primeiro As Boolean
+    Dim campoConsulta As ADODB.Field, caminho As String
 
     On Error GoTo Falha
 

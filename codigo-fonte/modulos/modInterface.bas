@@ -527,7 +527,7 @@ Private Sub OrganizarPrincipal(ByVal formulario As Form, ByVal larguraUtil As Si
 End Sub
 
 Private Sub OrganizarCadastro(ByVal formulario As Form, ByVal larguraUtil As Single, ByVal alturaUtil As Single)
-    Dim lista As Single, x As Single, largura As Single, nomes As Variant, rotulos As Variant
+    Dim lista As Single, x As Single, largura As Single, nomes As Variant
     Dim indiceItem As Long, y As Single, coluna As Single, campo As Single, botoes As Variant
 
     lista = larguraUtil * 0.42

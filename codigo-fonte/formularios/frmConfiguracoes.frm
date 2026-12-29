@@ -180,12 +180,11 @@ Falha:
 End Sub
 
 Private Sub cmdCopiaSeguranca_Click()
-    Dim registros As ADODB.Recordset
+    Dim arquivo As String
 
     On Error GoTo Falha
 
     cmdCopiaSeguranca.Enabled = False
-    Dim arquivo As String
 
     arquivo = CriarCopiaSeguranca()
     lblCopiaSeguranca.Caption = "Backup verificado em " & Format$(Now, "dd/mm/yyyy hh:nn") & vbCrLf & arquivo
