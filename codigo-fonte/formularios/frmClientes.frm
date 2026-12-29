@@ -181,137 +181,176 @@ Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = False
 Option Explicit
-Private mVisualPronto As Boolean
-Private mInicial As String
-Private mRestaurando As Boolean
 
-Private mCodigo As Long
-Private mVersao As Variant
+Private mVisualPronto As Boolean
+Private mEstadoInicial As String
+Private mRestaurandoSelecao As Boolean
+
+Private mCodigoRegistro As Long
+Private mVersaoRegistro As Variant
 Private mAtivo As Boolean
 
 Private Sub Form_Load()
     On Error GoTo Falha
+
     PrepararVisual Me
     mVisualPronto = True
     OrganizarVisual Me
-    
-    
+
     NovoRegistro
     Pesquisar
-    mInicial = EstadoEdicao(Me)
+    mEstadoInicial = EstadoEdicao(Me)
     Exit Sub
+
 Falha:
     ExibirErro Err.Description
 End Sub
 
 Private Sub Pesquisar()
-    Dim rs As ADODB.Recordset
-    Set rs = Consultar("dbo.usp_ClientesListar", "@Busca", Trim$(txtBusca.Text), "@IncluirInativos", CBool(chkInativos.Value))
+    Dim registros As ADODB.Recordset
+
+    Set registros = Consultar("dbo.usp_ClientesListar", _
+        "@Busca", Trim$(txtBusca.Text), _
+        "@IncluirInativos", CBool(chkInativos.Value))
     lstRegistros.Clear
     lstRegistros.ToolTipText = "Selecione uma linha para ver os dados completos."
-    Do Until rs.EOF
-        lstRegistros.AddItem Coluna(CStr(rs.Fields("ClienteID").Value), 5) & Coluna(Texto(rs.Fields("Nome").Value), 15) & IIf(rs.Fields("Ativo").Value, "Ativo  ", "Inativo")
-        lstRegistros.ItemData(lstRegistros.NewIndex) = CLng(rs.Fields("ClienteID").Value)
-        rs.MoveNext
+    Do Until registros.EOF
+        lstRegistros.AddItem Coluna(CStr(registros.Fields("ClienteID").Value), 5) & Coluna(Texto(registros.Fields("Nome").Value), 15) & IIf(registros.Fields("Ativo").Value, "Ativo  ", "Inativo")
+        lstRegistros.ItemData(lstRegistros.NewIndex) = CLng(registros.Fields("ClienteID").Value)
+        registros.MoveNext
     Loop
-    rs.Close
+    registros.Close
     Controls("uiColunas").Caption = IIf(lstRegistros.ListCount = 0, "Nenhum registro encontrado.", Coluna("Cód.", 5) & Coluna("Nome", 15) & Coluna("Estado", 7))
     AtualizarRolagem Me
 End Sub
 
 Private Sub cmdPesquisar_Click()
     On Error GoTo Falha
+
     Pesquisar
     Exit Sub
+
 Falha:
     ExibirErro Err.Description
 End Sub
 
 Private Sub lstRegistros_Click()
-    Dim rs As ADODB.Recordset
+    Dim registros As ADODB.Recordset
+
     On Error GoTo Falha
-    Dim anterior As Long
-    If mRestaurando Or lstRegistros.ListIndex < 0 Then Exit Sub
-    If Not PodeDescartar(Me, mInicial) Then
-        mRestaurando = True
-        lstRegistros.ListIndex = -1
-        For anterior = 0 To lstRegistros.ListCount - 1
-            If lstRegistros.ItemData(anterior) = mCodigo Then lstRegistros.ListIndex = anterior: Exit For
-        Next anterior
-        mRestaurando = False
+
+    Dim indiceAnterior As Long
+
+    If mRestaurandoSelecao Or lstRegistros.ListIndex < 0 Then
         Exit Sub
     End If
-    Set rs = Consultar("dbo.usp_ClientesObter", "@ID", lstRegistros.ItemData(lstRegistros.ListIndex))
-    If rs.EOF Then Err.Raise vbObjectError + 1, , "Registro não encontrado."
-    mCodigo = CLng(rs.Fields("ClienteID").Value)
-    mVersao = rs.Fields("Versao").Value
-    mAtivo = CBool(rs.Fields("Ativo").Value)
-    ConfigurarSituacao cmdSituacao, lblRegistro, mCodigo, mAtivo
-    txtNome.Text = Texto(rs.Fields("Nome").Value)
-    txtCPF_CNPJ.Text = Texto(rs.Fields("CPF_CNPJ").Value)
-    txtTelefone.Text = Texto(rs.Fields("Telefone").Value)
-    txtEmail.Text = Texto(rs.Fields("Email").Value)
-    txtEndereco.Text = Texto(rs.Fields("Endereco").Value)
-    lblRegistro.Caption = "Código " & CStr(mCodigo) & IIf(mAtivo, " - ativo", " - inativo")
-    rs.Close
-    mInicial = EstadoEdicao(Me)
+    If Not PodeDescartar(Me, mEstadoInicial) Then
+        mRestaurandoSelecao = True
+        lstRegistros.ListIndex = -1
+        For indiceAnterior = 0 To lstRegistros.ListCount - 1
+            If lstRegistros.ItemData(indiceAnterior) = mCodigoRegistro Then
+                lstRegistros.ListIndex = indiceAnterior
+                Exit For
+            End If
+        Next indiceAnterior
+        mRestaurandoSelecao = False
+        Exit Sub
+    End If
+    Set registros = Consultar("dbo.usp_ClientesObter", "@ID", lstRegistros.ItemData(lstRegistros.ListIndex))
+    If registros.EOF Then
+        Err.Raise vbObjectError + 1, , "Registro não encontrado."
+    End If
+    mCodigoRegistro = CLng(registros.Fields("ClienteID").Value)
+    mVersaoRegistro = registros.Fields("Versao").Value
+    mAtivo = CBool(registros.Fields("Ativo").Value)
+    ConfigurarSituacao cmdSituacao, lblRegistro, mCodigoRegistro, mAtivo
+    txtNome.Text = Texto(registros.Fields("Nome").Value)
+    txtCPF_CNPJ.Text = Texto(registros.Fields("CPF_CNPJ").Value)
+    txtTelefone.Text = Texto(registros.Fields("Telefone").Value)
+    txtEmail.Text = Texto(registros.Fields("Email").Value)
+    txtEndereco.Text = Texto(registros.Fields("Endereco").Value)
+    lblRegistro.Caption = "Código " & CStr(mCodigoRegistro) & IIf(mAtivo, " - ativo", " - inativo")
+    registros.Close
+    mEstadoInicial = EstadoEdicao(Me)
     Exit Sub
+
 Falha:
     NovoRegistro
     ExibirErro Err.Description
 End Sub
 
 Private Sub cmdSalvar_Click()
-    Dim rs As ADODB.Recordset
+    Dim registros As ADODB.Recordset
+
     On Error GoTo Falha
-    If Len(Trim$(txtNome.Text)) = 0 Then Err.Raise vbObjectError + 2, , "Informe o nome."
+
+    If Len(Trim$(txtNome.Text)) = 0 Then
+        Err.Raise vbObjectError + 2, , "Informe o nome."
+    End If
     cmdSalvar.Enabled = False
-    Set rs = Consultar("dbo.usp_ClientesSalvar", "@ID", mCodigo, "@Versao", mVersao, _
+    Set registros = Consultar("dbo.usp_ClientesSalvar", "@ID", mCodigoRegistro, "@Versao", mVersaoRegistro, _
         "@Nome", txtNome.Text, _
         "@CPF_CNPJ", txtCPF_CNPJ.Text, _
         "@Telefone", txtTelefone.Text, _
         "@Email", txtEmail.Text, _
         "@Endereco", txtEndereco.Text)
-    MsgBox "Cadastro salvo. Código: " & CStr(rs.Fields("ID").Value), vbInformation, "SEV"
-    rs.Close
+    MsgBox "Cadastro salvo. Código: " & CStr(registros.Fields("ID").Value), vbInformation, "SEV"
+    registros.Close
     cmdSalvar.Enabled = True
     NovoRegistro
     Pesquisar
     Exit Sub
+
 Falha:
     cmdSalvar.Enabled = True
     ExibirErro Err.Description
 End Sub
 
 Private Sub cmdSituacao_Click()
-    Dim rs As ADODB.Recordset
+    Dim registros As ADODB.Recordset
+
     On Error GoTo Falha
-    If mCodigo = 0 Then Err.Raise vbObjectError + 3, , "Selecione um registro na lista."
-    If Not PodeDescartar(Me, mInicial) Then Exit Sub
-    If MsgBox(IIf(mAtivo, "Desativar", "Ativar") & " este cadastro?", vbQuestion + vbYesNo, "SEV") <> vbYes Then Exit Sub
-    Set rs = Consultar("dbo.usp_ClientesSituacao", "@ID", mCodigo, "@Ativo", Not mAtivo, "@Versao", mVersao)
-    rs.Close
+
+    If mCodigoRegistro = 0 Then
+        Err.Raise vbObjectError + 3, , "Selecione um registro na lista."
+    End If
+    If Not PodeDescartar(Me, mEstadoInicial) Then
+        Exit Sub
+    End If
+    If MsgBox(IIf(mAtivo, "Desativar", "Ativar") & " este cadastro?", vbQuestion + vbYesNo, "SEV") <> vbYes Then
+        Exit Sub
+    End If
+    Set registros = Consultar("dbo.usp_ClientesSituacao", _
+        "@ID", mCodigoRegistro, _
+        "@Ativo", Not mAtivo, _
+        "@Versao", mVersaoRegistro)
+    registros.Close
     NovoRegistro
     Pesquisar
     Exit Sub
+
 Falha:
     ExibirErro Err.Description
 End Sub
 
 Private Sub NovoRegistro()
-    mCodigo = 0: mVersao = Null: mAtivo = True
-    ConfigurarSituacao cmdSituacao, lblRegistro, mCodigo, mAtivo
+    mCodigoRegistro = 0
+    mVersaoRegistro = Null
+    mAtivo = True
+    ConfigurarSituacao cmdSituacao, lblRegistro, mCodigoRegistro, mAtivo
     lblRegistro.Caption = "Novo cadastro"
     txtNome.Text = ""
     txtCPF_CNPJ.Text = ""
     txtTelefone.Text = ""
     txtEmail.Text = ""
     txtEndereco.Text = ""
-    mInicial = EstadoEdicao(Me)
+    mEstadoInicial = EstadoEdicao(Me)
 End Sub
 
 Private Sub cmdNovo_Click()
-    If Not PodeDescartar(Me, mInicial) Then Exit Sub
+    If Not PodeDescartar(Me, mEstadoInicial) Then
+        Exit Sub
+    End If
     lstRegistros.ListIndex = -1
     NovoRegistro
 End Sub
@@ -320,14 +359,21 @@ Private Sub cmdFechar_Click()
     Unload Me
 End Sub
 
-
 Private Sub Form_Resize()
-    If mVisualPronto And Me.WindowState <> vbMinimized Then OrganizarVisual Me
+    If mVisualPronto And Me.WindowState <> vbMinimized Then
+        OrganizarVisual Me
+    End If
 End Sub
 
 Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
-    If KeyCode = vbKeyEscape And Shift = 0 Then KeyCode = 0: Unload Me: Exit Sub
-    If Shift <> 0 Then Exit Sub
+    If KeyCode = vbKeyEscape And Shift = 0 Then
+        KeyCode = 0
+        Unload Me
+        Exit Sub
+    End If
+    If Shift <> 0 Then
+        Exit Sub
+    End If
     If KeyCode = vbKeyF3 And cmdPesquisar.Enabled Then
         KeyCode = 0
         cmdPesquisar_Click
@@ -343,6 +389,10 @@ Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
 End Sub
 
 Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
-    If Not mVisualPronto Then Exit Sub
-    If Not PodeDescartar(Me, mInicial) Then Cancel = 1
+    If Not mVisualPronto Then
+        Exit Sub
+    End If
+    If Not PodeDescartar(Me, mEstadoInicial) Then
+        Cancel = 1
+    End If
 End Sub

@@ -137,25 +137,31 @@ Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = False
 Option Explicit
+
 Private mVisualPronto As Boolean
 Private mPerfis As ADODB.Recordset
-Private mInicial As String
-Private mRestaurando As Boolean
+Private mEstadoInicial As String
+Private mRestaurandoSelecao As Boolean
 
-Private mCodigo As Long
+Private mCodigoRegistro As Long
 Private mUsuarios As ADODB.Recordset
+
 Private Sub Form_Load()
     On Error GoTo Falha
+
     PrepararVisual Me
     mVisualPronto = True
     OrganizarVisual Me
     Set mPerfis = Consultar("dbo.usp_PerfisListar")
     PopularLista cboPerfil, mPerfis.Clone, "PerfilID", "Nome"
     Atualizar
-    mInicial = EstadoEdicao(Me)
+    mEstadoInicial = EstadoEdicao(Me)
     Exit Sub
-Falha: ExibirErro Err.Description
+
+Falha:
+    ExibirErro Err.Description
 End Sub
+
 Private Sub Atualizar()
     Set mUsuarios = Consultar("dbo.usp_UsuariosListar")
     lstUsuarios.Clear
@@ -167,66 +173,113 @@ Private Sub Atualizar()
     Loop
     AtualizarRolagem Me
 End Sub
+
 Private Sub lstUsuarios_Click()
     On Error GoTo Falha
-    Dim anterior As Long
-    If mRestaurando Or lstUsuarios.ListIndex < 0 Then Exit Sub
-    If Not PodeDescartar(Me, mInicial) Then
-        mRestaurando = True
+
+    Dim indiceAnterior As Long
+
+    If mRestaurandoSelecao Or lstUsuarios.ListIndex < 0 Then
+        Exit Sub
+    End If
+    If Not PodeDescartar(Me, mEstadoInicial) Then
+        mRestaurandoSelecao = True
         lstUsuarios.ListIndex = -1
-        For anterior = 0 To lstUsuarios.ListCount - 1
-            If lstUsuarios.ItemData(anterior) = mCodigo Then lstUsuarios.ListIndex = anterior: Exit For
-        Next anterior
-        mRestaurando = False
+        For indiceAnterior = 0 To lstUsuarios.ListCount - 1
+            If lstUsuarios.ItemData(indiceAnterior) = mCodigoRegistro Then
+                lstUsuarios.ListIndex = indiceAnterior
+                Exit For
+            End If
+        Next indiceAnterior
+        mRestaurandoSelecao = False
         Exit Sub
     End If
     mUsuarios.MoveFirst
     Do Until mUsuarios.EOF
-        If CLng(mUsuarios.Fields("UsuarioID").Value) = lstUsuarios.ItemData(lstUsuarios.ListIndex) Then Exit Do
+        If CLng(mUsuarios.Fields("UsuarioID").Value) = lstUsuarios.ItemData(lstUsuarios.ListIndex) Then
+            Exit Do
+        End If
         mUsuarios.MoveNext
     Loop
-    If mUsuarios.EOF Then Exit Sub
-    mCodigo = CLng(mUsuarios.Fields("UsuarioID").Value)
-    txtNome.Text = Texto(mUsuarios.Fields("Nome").Value): txtUsuario.Text = Texto(mUsuarios.Fields("Usuario").Value)
+    If mUsuarios.EOF Then
+        Exit Sub
+    End If
+    mCodigoRegistro = CLng(mUsuarios.Fields("UsuarioID").Value)
+    txtNome.Text = Texto(mUsuarios.Fields("Nome").Value)
+    txtUsuario.Text = Texto(mUsuarios.Fields("Usuario").Value)
     SelecionarOpcao cboPerfil, mUsuarios.Fields("PerfilID").Value
     chkAtivo.Value = IIf(mUsuarios.Fields("Ativo").Value, 1, 0)
-    txtSenha.Text = "": txtConfirmacao.Text = ""
-    mInicial = EstadoEdicao(Me)
+    txtSenha.Text = ""
+    txtConfirmacao.Text = ""
+    mEstadoInicial = EstadoEdicao(Me)
     Exit Sub
-Falha: ExibirErro Err.Description
+
+Falha:
+    ExibirErro Err.Description
 End Sub
+
 Private Sub cmdNovo_Click()
-    If Not PodeDescartar(Me, mInicial) Then Exit Sub
+    If Not PodeDescartar(Me, mEstadoInicial) Then
+        Exit Sub
+    End If
     lstUsuarios.ListIndex = -1
     txtSenha.PasswordChar = "*"
-    mCodigo = 0: txtNome.Text = "": txtUsuario.Text = "": txtSenha.Text = "": txtConfirmacao.Text = "": chkAtivo.Value = 1
-    mInicial = EstadoEdicao(Me)
+    mCodigoRegistro = 0
+    txtNome.Text = ""
+    txtUsuario.Text = ""
+    txtSenha.Text = ""
+    txtConfirmacao.Text = ""
+    chkAtivo.Value = 1
+    mEstadoInicial = EstadoEdicao(Me)
 End Sub
+
 Private Sub cmdSalvar_Click()
-    Dim credencial As Variant, rs As ADODB.Recordset
+    Dim credencial As Variant, registros As ADODB.Recordset
+
     On Error GoTo Falha
+
     credencial = Null
     If Len(txtSenha.Text) > 0 Then
-        If txtSenha.Text <> txtConfirmacao.Text Then Err.Raise vbObjectError + 1, , "As senhas não conferem."
+        If txtSenha.Text <> txtConfirmacao.Text Then
+            Err.Raise vbObjectError + 1, , "As senhas não conferem."
+        End If
         credencial = CriarCredencial(txtSenha.Text)
-    ElseIf mCodigo = 0 Then
+    ElseIf mCodigoRegistro = 0 Then
         Err.Raise vbObjectError + 2, , "Informe uma senha para o novo usuário."
     End If
-    Set rs = Consultar("dbo.usp_UsuariosSalvar", "@ID", mCodigo, "@Nome", Trim$(txtNome.Text), "@Usuario", Trim$(txtUsuario.Text), "@PerfilID", CodigoLista(cboPerfil), "@Ativo", CBool(chkAtivo.Value), "@Credencial", credencial)
-    rs.Close: mInicial = EstadoEdicao(Me): cmdNovo_Click: Atualizar
+    Set registros = Consultar("dbo.usp_UsuariosSalvar", _
+        "@ID", mCodigoRegistro, _
+        "@Nome", Trim$(txtNome.Text), _
+        "@Usuario", Trim$(txtUsuario.Text), _
+        "@PerfilID", CodigoLista(cboPerfil), _
+        "@Ativo", CBool(chkAtivo.Value), _
+        "@Credencial", credencial)
+    registros.Close
+    mEstadoInicial = EstadoEdicao(Me)
+    cmdNovo_Click
+    Atualizar
     MsgBox "Usuário salvo.", vbInformation, "SEV - Confirmação"
     Exit Sub
-Falha: ExibirErro Err.Description
+
+Falha:
+    ExibirErro Err.Description
 End Sub
 
-
 Private Sub Form_Resize()
-    If mVisualPronto And Me.WindowState <> vbMinimized Then OrganizarVisual Me
+    If mVisualPronto And Me.WindowState <> vbMinimized Then
+        OrganizarVisual Me
+    End If
 End Sub
 
 Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
-    If KeyCode = vbKeyEscape And Shift = 0 Then KeyCode = 0: Unload Me: Exit Sub
-    If Shift <> 0 Then Exit Sub
+    If KeyCode = vbKeyEscape And Shift = 0 Then
+        KeyCode = 0
+        Unload Me
+        Exit Sub
+    End If
+    If Shift <> 0 Then
+        Exit Sub
+    End If
     If KeyCode = vbKeyF2 And cmdSalvar.Enabled Then
         KeyCode = 0
         cmdSalvar_Click
@@ -238,13 +291,21 @@ Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
 End Sub
 
 Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
-    If Not mVisualPronto Then Exit Sub
-    If Not PodeDescartar(Me, mInicial) Then Cancel = 1
+    If Not mVisualPronto Then
+        Exit Sub
+    End If
+    If Not PodeDescartar(Me, mEstadoInicial) Then
+        Cancel = 1
+    End If
 End Sub
 
 Private Sub cboPerfil_Click()
-    If cboPerfil.ListIndex < 0 Then Exit Sub
-    If mPerfis Is Nothing Then Exit Sub
+    If cboPerfil.ListIndex < 0 Then
+        Exit Sub
+    End If
+    If mPerfis Is Nothing Then
+        Exit Sub
+    End If
     mPerfis.MoveFirst
     Do Until mPerfis.EOF
         If mPerfis.Fields("PerfilID").Value = CodigoLista(cboPerfil) Then

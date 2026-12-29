@@ -180,73 +180,104 @@ Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = False
 Option Explicit
-Private mVisualPronto As Boolean
-Private mInicial As String
 
-Private mDados As ADODB.Recordset
+Private mVisualPronto As Boolean
+Private mEstadoInicial As String
+
+Private mResultadoConsulta As ADODB.Recordset
 Private mPodeCancelar As Boolean
 Private mPagina As Long
-Private mSituacao As String
+Private mSituacaoVenda As String
+
 Private Sub Form_Load()
     On Error GoTo Falha
+
     PrepararVisual Me
     mVisualPronto = True
     OrganizarVisual Me
-    cboTipo.AddItem "VENDAS": cboTipo.AddItem "RESUMO": cboTipo.AddItem "VENDEDOR"
-    If PerfilAtual <> "Vendedor" Then cboTipo.AddItem "PRODUTOS_SERVICOS"
-    cboTipo.AddItem "ESTOQUE": cboTipo.AddItem "MINIMO": cboTipo.AddItem "CAIXA"
-    If PerfilAtual <> "Vendedor" Then cboTipo.AddItem "AUDITORIA"
+    cboTipo.AddItem "VENDAS"
+    cboTipo.AddItem "RESUMO"
+    cboTipo.AddItem "VENDEDOR"
+    If PerfilAtual <> "Vendedor" Then
+        cboTipo.AddItem "PRODUTOS_SERVICOS"
+    End If
+    cboTipo.AddItem "ESTOQUE"
+    cboTipo.AddItem "MINIMO"
+    cboTipo.AddItem "CAIXA"
+    If PerfilAtual <> "Vendedor" Then
+        cboTipo.AddItem "AUDITORIA"
+    End If
     cmdExportar.Enabled = False
     cmdCancelarVenda.Enabled = False
     cboTipo.ListIndex = 0
-    txtInicio.Text = Format$(Date, "dd/mm/yyyy"): txtFim.Text = txtInicio.Text
+    txtInicio.Text = Format$(Date, "dd/mm/yyyy")
+    txtFim.Text = txtInicio.Text
     PopularLista cboCaixa, Consultar("dbo.usp_CaixasListar"), "CaixaID", "Terminal"
     Dim perfis As ADODB.Recordset
+
     Set perfis = Consultar("dbo.usp_PerfisListar")
     Do Until perfis.EOF
-        If Texto(perfis.Fields("Nome").Value) = PerfilAtual Then mPodeCancelar = CBool(perfis.Fields("PodeCancelarVenda").Value) And cboCaixa.ListCount > 0
+        If Texto(perfis.Fields("Nome").Value) = PerfilAtual Then
+            mPodeCancelar = CBool(perfis.Fields("PodeCancelarVenda").Value) And cboCaixa.ListCount > 0
+        End If
         perfis.MoveNext
     Loop
     perfis.Close
     AcoesVenda
-    mInicial = EstadoEdicao(Me)
+    mEstadoInicial = EstadoEdicao(Me)
     Exit Sub
-Falha: ExibirErro Err.Description
+
+Falha:
+    ExibirErro Err.Description
 End Sub
-Private Sub Mostrar(ByVal rs As ADODB.Recordset)
-    Dim linha As String, f As ADODB.Field
-    lstResultado.Clear: txtDetalhes.Text = ""
-    cmdAnterior.Enabled = False: cmdProxima.Enabled = False
-    Controls("uiLinhas").Caption = CStr(rs.RecordCount) & " registro(s) na consulta"
-    For Each f In rs.Fields
-        linha = linha & Coluna(f.Name, LarguraCampo(f))
-    Next f
+
+Private Sub Mostrar(ByVal registros As ADODB.Recordset)
+    Dim linha As String, campoConsulta As ADODB.Field
+
+    lstResultado.Clear
+    txtDetalhes.Text = ""
+    cmdAnterior.Enabled = False
+    cmdProxima.Enabled = False
+    Controls("uiLinhas").Caption = CStr(registros.RecordCount) & " registro(s) na consulta"
+    For Each campoConsulta In registros.Fields
+        linha = linha & Coluna(campoConsulta.Name, LarguraCampo(campoConsulta))
+    Next campoConsulta
     lstResultado.AddItem linha
-    Do Until rs.EOF
+    Do Until registros.EOF
         linha = ""
-        For Each f In rs.Fields
-            If f.Type = adCurrency Or f.Type = adNumeric Or f.Type = adDecimal Then
-                linha = linha & Coluna(Format$(f.Value, "#,##0.00"), LarguraCampo(f), True)
+        For Each campoConsulta In registros.Fields
+            If campoConsulta.Type = adCurrency Or campoConsulta.Type = adNumeric Or campoConsulta.Type = adDecimal Then
+                linha = linha & Coluna(Format$(campoConsulta.Value, "#,##0.00"), LarguraCampo(campoConsulta), True)
             Else
-                linha = linha & Coluna(Texto(f.Value), LarguraCampo(f))
+                linha = linha & Coluna(Texto(campoConsulta.Value), LarguraCampo(campoConsulta))
             End If
-        Next f
+        Next campoConsulta
         lstResultado.AddItem linha
-        rs.MoveNext
+        registros.MoveNext
     Loop
-    If rs.RecordCount > 0 Then rs.MoveFirst
-    If rs.RecordCount = 0 Then txtDetalhes.Text = "Nenhum registro encontrado no período."
-    cmdExportar.Enabled = (rs.RecordCount > 0)
-    Set mDados = rs
+    If registros.RecordCount > 0 Then
+        registros.MoveFirst
+    End If
+    If registros.RecordCount = 0 Then
+        txtDetalhes.Text = "Nenhum registro encontrado no período."
+    End If
+    cmdExportar.Enabled = (registros.RecordCount > 0)
+    Set mResultadoConsulta = registros
     AtualizarRolagem Me
 End Sub
+
 Private Function LarguraCampo(ByVal campo As ADODB.Field) As Long
     Select Case campo.Name
-        Case "VendaID", "CaixaID", "ProdutoID", "Codigo": LarguraCampo = 9
-        Case "DataVenda", "DataMovimento", "DataAcao", "NumeroVenda": LarguraCampo = 20
-        Case "Status": LarguraCampo = 11
-        Case "Nome", "Vendedor", "DescricaoItem", "Descricao", "Motivo", "Detalhes": LarguraCampo = 23
-        Case Else: LarguraCampo = 18
+        Case "VendaID", "CaixaID", "ProdutoID", "Codigo"
+            LarguraCampo = 9
+        Case "DataVenda", "DataMovimento", "DataAcao", "NumeroVenda"
+            LarguraCampo = 20
+        Case "Status"
+            LarguraCampo = 11
+        Case "Nome", "Vendedor", "DescricaoItem", "Descricao", "Motivo", "Detalhes"
+            LarguraCampo = 23
+        Case Else
+            LarguraCampo = 18
     End Select
 End Function
 
@@ -255,7 +286,9 @@ Private Sub cmdPesquisar_Click()
 End Sub
 
 Private Sub cmdAnterior_Click()
-    If mPagina > 1 Then BuscarPagina mPagina - 1
+    If mPagina > 1 Then
+        BuscarPagina mPagina - 1
+    End If
 End Sub
 
 Private Sub cmdProxima_Click()
@@ -263,33 +296,47 @@ Private Sub cmdProxima_Click()
 End Sub
 
 Private Sub BuscarPagina(ByVal pagina As Long)
-    Dim rs As ADODB.Recordset, paginada As Boolean
+    Dim registros As ADODB.Recordset, paginada As Boolean
+
     On Error GoTo Falha
+
     If cboTipo.Text = "PRODUTOS_SERVICOS" Then
-        Set rs = Consultar("dbo.usp_RelatorioItens", "@Inicio", DataDigitada(txtInicio.Text), "@Fim", DataDigitada(txtFim.Text))
+        Set registros = Consultar("dbo.usp_RelatorioItens", _
+            "@Inicio", DataDigitada(txtInicio.Text), _
+            "@Fim", DataDigitada(txtFim.Text))
     Else
         Select Case cboTipo.Text
-            Case "VENDAS", "CAIXA", "ESTOQUE", "AUDITORIA": paginada = True
+            Case "VENDAS", "CAIXA", "ESTOQUE", "AUDITORIA"
+                paginada = True
         End Select
-        Set rs = Consultar("dbo.usp_ConsultaOperacional", "@Tipo", cboTipo.Text, "@Inicio", DataDigitada(txtInicio.Text), "@Fim", DataDigitada(txtFim.Text), "@Pagina", pagina)
+        Set registros = Consultar("dbo.usp_ConsultaOperacional", _
+            "@Tipo", cboTipo.Text, _
+            "@Inicio", DataDigitada(txtInicio.Text), _
+            "@Fim", DataDigitada(txtFim.Text), _
+            "@Pagina", pagina)
     End If
-    If rs.EOF And pagina > 1 Then
-        rs.Close
+    If registros.EOF And pagina > 1 Then
+        registros.Close
         cmdProxima.Enabled = False
         Exit Sub
     End If
     mPagina = pagina
     txtVenda.Text = ""
-    Mostrar rs
+    Mostrar registros
     cmdAnterior.Enabled = (pagina > 1)
-    cmdProxima.Enabled = paginada And rs.RecordCount = 1000
-    If paginada Then Controls("uiLinhas").Caption = "Página " & pagina & "  /  " & rs.RecordCount & " registro(s)  /  CSV desta página"
+    cmdProxima.Enabled = paginada And registros.RecordCount = 1000
+    If paginada Then
+        Controls("uiLinhas").Caption = "Página " & pagina & "  /  " & registros.RecordCount & " registro(s)  /  CSV desta página"
+    End If
     Exit Sub
-Falha: ExibirErro Err.Description
+
+Falha:
+    ExibirErro Err.Description
 End Sub
 
 Private Sub ReiniciarPagina()
-    cmdAnterior.Enabled = False: cmdProxima.Enabled = False
+    cmdAnterior.Enabled = False
+    cmdProxima.Enabled = False
     cmdExportar.Enabled = False
     lstResultado.Clear
     txtVenda.Text = ""
@@ -311,28 +358,31 @@ End Sub
 
 Private Sub lstResultado_Click()
     Dim campo As ADODB.Field, detalhes As String
-    If lstResultado.ListIndex < 1 Then Exit Sub
-    mDados.MoveFirst
-    mDados.Move lstResultado.ListIndex - 1
-    For Each campo In mDados.Fields
+
+    If lstResultado.ListIndex < 1 Then
+        Exit Sub
+    End If
+    mResultadoConsulta.MoveFirst
+    mResultadoConsulta.Move lstResultado.ListIndex - 1
+    For Each campo In mResultadoConsulta.Fields
         detalhes = detalhes & campo.Name & ": " & Texto(campo.Value) & vbCrLf
     Next campo
     txtDetalhes.Text = detalhes
-    If mDados.Fields(0).Name = "VendaID" Then
-        txtVenda.Text = Texto(mDados.Fields("VendaID").Value)
-        mSituacao = Texto(mDados.Fields("Status").Value)
+    If mResultadoConsulta.Fields(0).Name = "VendaID" Then
+        txtVenda.Text = Texto(mResultadoConsulta.Fields("VendaID").Value)
+        mSituacaoVenda = Texto(mResultadoConsulta.Fields("Status").Value)
         AcoesVenda
     End If
 End Sub
 
 Private Sub AcoesVenda()
     cmdItens.Enabled = Len(Trim$(txtVenda.Text)) > 0
-    cmdCancelarVenda.Enabled = mPodeCancelar And cmdItens.Enabled And mSituacao <> "CANCELADA" And _
+    cmdCancelarVenda.Enabled = mPodeCancelar And cmdItens.Enabled And mSituacaoVenda <> "CANCELADA" And _
         Len(Trim$(txtMotivo.Text)) > 0 And cboCaixa.ListIndex >= 0
 End Sub
 
 Private Sub txtVenda_Change()
-    mSituacao = ""
+    mSituacaoVenda = ""
     AcoesVenda
 End Sub
 
@@ -341,79 +391,133 @@ Private Sub txtMotivo_Change()
 End Sub
 
 Private Sub cmdItens_Click()
-    Dim rs As ADODB.Recordset, linha As String, f As ADODB.Field
+    Dim registros As ADODB.Recordset, linha As String, campoConsulta As ADODB.Field
+
     On Error GoTo Falha
-    Mostrar Consultar("dbo.usp_ConsultaOperacional", "@Tipo", "ITENS", "@Inicio", Date, "@Fim", Date, "@ID", Inteiro(txtVenda.Text, 1))
-    Set rs = Consultar("dbo.usp_ConsultaOperacional", "@Tipo", "PAGAMENTOS", "@Inicio", Date, "@Fim", Date, "@ID", Inteiro(txtVenda.Text, 1))
+
+    Mostrar Consultar("dbo.usp_ConsultaOperacional", _
+        "@Tipo", "ITENS", _
+        "@Inicio", Date, _
+        "@Fim", Date, _
+        "@ID", Inteiro(txtVenda.Text, 1))
+    Set registros = Consultar("dbo.usp_ConsultaOperacional", _
+        "@Tipo", "PAGAMENTOS", _
+        "@Inicio", Date, _
+        "@Fim", Date, _
+        "@ID", Inteiro(txtVenda.Text, 1))
     linha = "Pagamentos:" & vbCrLf
-    Do Until rs.EOF
-        For Each f In rs.Fields
-            linha = linha & f.Name & ": " & Texto(f.Value) & " | "
-        Next f
-        linha = linha & vbCrLf: rs.MoveNext
+    Do Until registros.EOF
+        For Each campoConsulta In registros.Fields
+            linha = linha & campoConsulta.Name & ": " & Texto(campoConsulta.Value) & " | "
+        Next campoConsulta
+        linha = linha & vbCrLf
+        registros.MoveNext
     Loop
     txtDetalhes.Text = linha
-    rs.Close
+    registros.Close
     Exit Sub
-Falha: ExibirErro Err.Description
+
+Falha:
+    ExibirErro Err.Description
 End Sub
+
 Private Sub cmdCancelarVenda_Click()
-    Dim rs As ADODB.Recordset
+    Dim registros As ADODB.Recordset
+
     On Error GoTo Falha
-    If Len(Trim$(txtMotivo.Text)) = 0 Then Err.Raise vbObjectError + 322, , "Informe a justificativa."
-    If MsgBox("Cancelar a venda " & txtVenda.Text & " e registrar estornos? A devolução financeira externa deve ser feita manualmente.", vbYesNo + vbQuestion, "SEV") <> vbYes Then Exit Sub
-    Set rs = Consultar("dbo.usp_CancelarVenda", "@VendaID", Inteiro(txtVenda.Text, 1), "@CaixaEstornoID", CodigoLista(cboCaixa), "@Motivo", Trim$(txtMotivo.Text))
-    mSituacao = "CANCELADA"
+
+    If Len(Trim$(txtMotivo.Text)) = 0 Then
+        Err.Raise vbObjectError + 322, , "Informe a justificativa."
+    End If
+    If MsgBox("Cancelar a venda " & txtVenda.Text & " e registrar estornos? A devolução financeira externa deve ser feita manualmente.", vbYesNo + vbQuestion, "SEV") <> vbYes Then
+        Exit Sub
+    End If
+    Set registros = Consultar("dbo.usp_CancelarVenda", _
+        "@VendaID", Inteiro(txtVenda.Text, 1), _
+        "@CaixaEstornoID", CodigoLista(cboCaixa), _
+        "@Motivo", Trim$(txtMotivo.Text))
+    mSituacaoVenda = "CANCELADA"
     txtMotivo.Text = ""
-    rs.Close: MsgBox "Venda cancelada.", vbInformation
+    registros.Close
+    MsgBox "Venda cancelada.", vbInformation
     cmdPesquisar_Click
     Exit Sub
-Falha: ExibirErro Err.Description
+
+Falha:
+    ExibirErro Err.Description
 End Sub
+
 Private Sub cmdExportar_Click()
     Dim fluxo As ADODB.Stream, conteudo As String, linha As String, valor As String
-    Dim f As ADODB.Field, caminho As String, primeiro As Boolean
+    Dim campoConsulta As ADODB.Field, caminho As String, primeiro As Boolean
+
     On Error GoTo Falha
-    If mDados Is Nothing Then Err.Raise vbObjectError + 1, , "Faça uma consulta primeiro."
-    caminho = InputBox("Caminho completo do arquivo CSV:", "Exportar", App.Path & "\Consulta_" & Format$(Now, "yyyymmdd_hhnnss") & ".csv")
-    If Len(caminho) = 0 Then Exit Sub
-    If Len(Dir$(caminho)) > 0 Then
-        If MsgBox("Substituir o arquivo existente?", vbYesNo + vbQuestion) <> vbYes Then Exit Sub
+
+    If mResultadoConsulta Is Nothing Then
+        Err.Raise vbObjectError + 1, , "Faça uma consulta primeiro."
     End If
-    For Each f In mDados.Fields
-        conteudo = conteudo & Chr$(34) & Replace(f.Name, Chr$(34), Chr$(34) & Chr$(34)) & Chr$(34) & ";"
-    Next f
+    caminho = InputBox("Caminho completo do arquivo CSV:", "Exportar", App.Path & "\Consulta_" & Format$(Now, "yyyymmdd_hhnnss") & ".csv")
+    If Len(caminho) = 0 Then
+        Exit Sub
+    End If
+    If Len(Dir$(caminho)) > 0 Then
+        If MsgBox("Substituir o arquivo existente?", vbYesNo + vbQuestion) <> vbYes Then
+            Exit Sub
+        End If
+    End If
+    For Each campoConsulta In mResultadoConsulta.Fields
+        conteudo = conteudo & Chr$(34) & Replace(campoConsulta.Name, Chr$(34), Chr$(34) & Chr$(34)) & Chr$(34) & ";"
+    Next campoConsulta
     conteudo = conteudo & vbCrLf
-    If mDados.RecordCount > 0 Then mDados.MoveFirst
-    Do Until mDados.EOF
+    If mResultadoConsulta.RecordCount > 0 Then
+        mResultadoConsulta.MoveFirst
+    End If
+    Do Until mResultadoConsulta.EOF
         linha = ""
-        For Each f In mDados.Fields
-            valor = Texto(f.Value)
+        For Each campoConsulta In mResultadoConsulta.Fields
+            valor = Texto(campoConsulta.Value)
             If Len(valor) > 0 Then
-                If InStr("=+-@", Left$(LTrim$(valor), 1)) > 0 Or AscW(Left$(valor, 1)) < 32 Then valor = "'" & valor
+                If InStr("=+-@", Left$(LTrim$(valor), 1)) > 0 Or AscW(Left$(valor, 1)) < 32 Then
+                    valor = "'" & valor
+                End If
             End If
             linha = linha & Chr$(34) & Replace(valor, Chr$(34), Chr$(34) & Chr$(34)) & Chr$(34) & ";"
-        Next f
+        Next campoConsulta
         conteudo = conteudo & linha & vbCrLf
-        mDados.MoveNext
+        mResultadoConsulta.MoveNext
     Loop
-    If mDados.RecordCount > 0 Then mDados.MoveFirst
+    If mResultadoConsulta.RecordCount > 0 Then
+        mResultadoConsulta.MoveFirst
+    End If
     Set fluxo = New ADODB.Stream
-    fluxo.Type = adTypeText: fluxo.Charset = "utf-8": fluxo.Open
-    fluxo.WriteText conteudo: fluxo.SaveToFile caminho, adSaveCreateOverWrite: fluxo.Close
+    fluxo.Type = adTypeText
+    fluxo.Charset = "utf-8"
+    fluxo.Open
+    fluxo.WriteText conteudo
+    fluxo.SaveToFile caminho, adSaveCreateOverWrite
+    fluxo.Close
     MsgBox "Consulta exportada.", vbInformation, "SEV - Confirmação"
     Exit Sub
-Falha: ExibirErro Err.Description
+
+Falha:
+    ExibirErro Err.Description
 End Sub
 
-
 Private Sub Form_Resize()
-    If mVisualPronto And Me.WindowState <> vbMinimized Then OrganizarVisual Me
+    If mVisualPronto And Me.WindowState <> vbMinimized Then
+        OrganizarVisual Me
+    End If
 End Sub
 
 Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
-    If KeyCode = vbKeyEscape And Shift = 0 Then KeyCode = 0: Unload Me: Exit Sub
-    If Shift <> 0 Then Exit Sub
+    If KeyCode = vbKeyEscape And Shift = 0 Then
+        KeyCode = 0
+        Unload Me
+        Exit Sub
+    End If
+    If Shift <> 0 Then
+        Exit Sub
+    End If
     If KeyCode = vbKeyF3 And cmdPesquisar.Enabled Then
         KeyCode = 0
         cmdPesquisar_Click
@@ -421,6 +525,10 @@ Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
 End Sub
 
 Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
-    If Not mVisualPronto Then Exit Sub
-    If Not PodeDescartar(Me, mInicial) Then Cancel = 1
+    If Not mVisualPronto Then
+        Exit Sub
+    End If
+    If Not PodeDescartar(Me, mEstadoInicial) Then
+        Cancel = 1
+    End If
 End Sub

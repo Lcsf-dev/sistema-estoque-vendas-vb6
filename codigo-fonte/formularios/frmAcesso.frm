@@ -1,6 +1,6 @@
 VERSION 5.00
-Begin VB.Form frmLogin
-   Icon = "frmLogin.frx":0000
+Begin VB.Form frmAcesso
+   Icon = "frmAcesso.frx":0000
    Caption = "SEV - Acesso"
    ClientWidth = 5500
    ClientHeight = 6000
@@ -24,7 +24,7 @@ Begin VB.Form frmLogin
       TabIndex = 5
    End
    Begin VB.Image uiLogo
-      Picture = "frmLogin.frx":3AFA
+      Picture = "frmAcesso.frx":3AFA
       Stretch = -1
       Left = 0
       Top = 0
@@ -113,34 +113,48 @@ Begin VB.Form frmLogin
       Caption = "No primeiro acesso, crie o administrador com uma senha de pelo menos 8 caracteres."
    End
 End
-Attribute VB_Name = "frmLogin"
+Attribute VB_Name = "frmAcesso"
 Attribute VB_GlobalNameSpace = False
 Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = False
 Option Explicit
-Private mVisualPronto As Boolean
-Private mInicial As String
 
-Private mPrimeiro As Boolean
+Private mVisualPronto As Boolean
+Private mEstadoInicial As String
+
+Private mPrimeiroAcesso As Boolean
+
 Private Sub Form_Load()
-    Dim rs As ADODB.Recordset
+    Dim registros As ADODB.Recordset
+
     On Error GoTo Falha
+
     PrepararVisual Me
     mVisualPronto = True
     OrganizarVisual Me
-    Set rs = Consultar("dbo.usp_LoginPreparar", "@Usuario", "")
+    Set registros = Consultar("dbo.usp_LoginPreparar", "@Usuario", "")
     Controls("uiEstado").Caption = "SEV 1.3  |  Conectado"
-    mPrimeiro = CBool(rs.Fields("PrimeiroAcesso").Value)
-    rs.Close
-    txtNome.Enabled = mPrimeiro: txtConfirmacao.Enabled = mPrimeiro
-    txtNome.Visible = mPrimeiro: lblNome.Visible = mPrimeiro
-    txtConfirmacao.Visible = mPrimeiro: lblConfirmacao.Visible = mPrimeiro
+    mPrimeiroAcesso = CBool(registros.Fields("PrimeiroAcesso").Value)
+    registros.Close
+    txtNome.Enabled = mPrimeiroAcesso
+    txtConfirmacao.Enabled = mPrimeiroAcesso
+    txtNome.Visible = mPrimeiroAcesso
+    lblNome.Visible = mPrimeiroAcesso
+    txtConfirmacao.Visible = mPrimeiroAcesso
+    lblConfirmacao.Visible = mPrimeiroAcesso
     OrganizarVisual Me
-    If Not mPrimeiro Then Me.Height = 580 * 15
-    If mPrimeiro Then cmdEntrar.Caption = "Criar administrador" Else lblAviso.Caption = "Entre com seu usuário e senha."
-    mInicial = EstadoEdicao(Me)
+    If Not mPrimeiroAcesso Then
+        Me.Height = 580 * 15
+    End If
+    If mPrimeiroAcesso Then
+        cmdEntrar.Caption = "Criar administrador"
+    Else
+        lblAviso.Caption = "Entre com seu usuário e senha."
+    End If
+    mEstadoInicial = EstadoEdicao(Me)
     Exit Sub
+
 Falha:
     Controls("uiEstado").Caption = "SEV 1.3  |  Conexão indisponível"
     ExibirErro Err.Description
@@ -152,47 +166,72 @@ Private Sub chkMostrar_Click()
 End Sub
 
 Private Sub cmdEntrar_Click()
-    Dim rs As ADODB.Recordset, salt As String, prova As String
+    Dim registros As ADODB.Recordset, valorAleatorio As String, prova As String
+
     On Error GoTo Falha
-    If Len(Trim$(txtUsuario.Text)) = 0 Or Len(txtSenha.Text) = 0 Then Err.Raise vbObjectError + 1, , "Informe usuário e senha."
-    cmdEntrar.Enabled = False
-    If mPrimeiro Then
-        If txtSenha.Text <> txtConfirmacao.Text Then Err.Raise vbObjectError + 2, , "As senhas não conferem."
-        If Len(Trim$(txtNome.Text)) = 0 Then Err.Raise vbObjectError + 3, , "Informe seu nome."
-        Set rs = Consultar("dbo.usp_PrimeiroAdministrador", "@Nome", Trim$(txtNome.Text), "@Usuario", Trim$(txtUsuario.Text), "@Credencial", CriarCredencial(txtSenha.Text))
-        rs.Close
-        mPrimeiro = False
-        txtNome.Enabled = False: txtConfirmacao.Enabled = False
+
+    If Len(Trim$(txtUsuario.Text)) = 0 Or Len(txtSenha.Text) = 0 Then
+        Err.Raise vbObjectError + 1, , "Informe usuário e senha."
     End If
-    Set rs = Consultar("dbo.usp_LoginSalt", "@Usuario", Trim$(txtUsuario.Text))
-    salt = CStr(rs.Fields("Salt").Value): rs.Close
-    prova = DerivarSenha(txtSenha.Text, salt)
-    Set rs = Consultar("dbo.usp_AutenticarUsuario", "@Usuario", Trim$(txtUsuario.Text), "@Prova", prova)
-    TokenSessao = CStr(rs.Fields("Token").Value)
-    UsuarioAtual = CLng(rs.Fields("UsuarioID").Value)
-    PerfilAtual = CStr(rs.Fields("Perfil").Value)
+    cmdEntrar.Enabled = False
+    If mPrimeiroAcesso Then
+        If txtSenha.Text <> txtConfirmacao.Text Then
+            Err.Raise vbObjectError + 2, , "As senhas não conferem."
+        End If
+        If Len(Trim$(txtNome.Text)) = 0 Then
+            Err.Raise vbObjectError + 3, , "Informe seu nome."
+        End If
+        Set registros = Consultar("dbo.usp_PrimeiroAdministrador", _
+            "@Nome", Trim$(txtNome.Text), _
+            "@Usuario", Trim$(txtUsuario.Text), _
+            "@Credencial", CriarCredencial(txtSenha.Text))
+        registros.Close
+        mPrimeiroAcesso = False
+        txtNome.Enabled = False
+        txtConfirmacao.Enabled = False
+    End If
+    Set registros = Consultar("dbo.usp_LoginSalt", "@Usuario", Trim$(txtUsuario.Text))
+    valorAleatorio = CStr(registros.Fields("Salt").Value)
+    registros.Close
+    prova = DerivarSenha(txtSenha.Text, valorAleatorio)
+    Set registros = Consultar("dbo.usp_AutenticarUsuario", "@Usuario", Trim$(txtUsuario.Text), "@Prova", prova)
+    IdentificadorSessao = CStr(registros.Fields("Token").Value)
+    UsuarioAtual = CLng(registros.Fields("UsuarioID").Value)
+    PerfilAtual = CStr(registros.Fields("Perfil").Value)
     NomeUsuarioAtual = Trim$(txtUsuario.Text)
-    rs.Close
-    txtSenha.Text = "": txtConfirmacao.Text = "": prova = ""
-    mInicial = EstadoEdicao(Me)
+    registros.Close
+    txtSenha.Text = ""
+    txtConfirmacao.Text = ""
+    prova = ""
+    mEstadoInicial = EstadoEdicao(Me)
     frmPrincipal.Show
     Unload Me
     Exit Sub
+
 Falha:
     cmdEntrar.Enabled = True
     ExibirErro Err.Description
 End Sub
 
-
 Private Sub Form_Resize()
-    If mVisualPronto And Me.WindowState <> vbMinimized Then OrganizarVisual Me
+    If mVisualPronto And Me.WindowState <> vbMinimized Then
+        OrganizarVisual Me
+    End If
 End Sub
 
 Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
-    If KeyCode = vbKeyEscape And Shift = 0 Then KeyCode = 0: Unload Me: Exit Sub
+    If KeyCode = vbKeyEscape And Shift = 0 Then
+        KeyCode = 0
+        Unload Me
+        Exit Sub
+    End If
 End Sub
 
 Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
-    If Not mVisualPronto Then Exit Sub
-    If Not PodeDescartar(Me, mInicial) Then Cancel = 1
+    If Not mVisualPronto Then
+        Exit Sub
+    End If
+    If Not PodeDescartar(Me, mEstadoInicial) Then
+        Cancel = 1
+    End If
 End Sub

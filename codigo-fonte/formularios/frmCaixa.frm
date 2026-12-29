@@ -170,116 +170,183 @@ Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = False
 Option Explicit
+
 Private mVisualPronto As Boolean
-Private mInicial As String
-Private mEsperado As Currency
+Private mEstadoInicial As String
+Private mDinheiroEsperado As Currency
 Private mResumoValido As Boolean
 
 Private Sub Form_Load()
     On Error GoTo Falha
+
     PrepararVisual Me
     mVisualPronto = True
     OrganizarVisual Me
     PopularLista cboTerminal, Consultar("dbo.usp_TerminaisListar"), "TerminalCaixaID", "Nome"
-    cboTipo.AddItem "SUPRIMENTO": cboTipo.AddItem "SANGRIA": cboTipo.ListIndex = 0
+    cboTipo.AddItem "SUPRIMENTO"
+    cboTipo.AddItem "SANGRIA"
+    cboTipo.ListIndex = 0
     Atualizar
-    mInicial = EstadoEdicao(Me)
+    mEstadoInicial = EstadoEdicao(Me)
     Exit Sub
-Falha: ExibirErro Err.Description
+
+Falha:
+    ExibirErro Err.Description
 End Sub
+
 Private Sub Atualizar()
     mResumoValido = False
     lblResumo.Caption = "Nenhum caixa aberto."
     PopularLista cboCaixa, Consultar("dbo.usp_CaixasListar"), "CaixaID", "Terminal"
     EstadoCaixa
 End Sub
+
 Private Sub cmdAbrir_Click()
-    Dim rs As ADODB.Recordset
+    Dim registros As ADODB.Recordset
+
     On Error GoTo Falha
-    If MsgBox("Confirmar abertura com R$ " & Format$(Dinheiro(txtInicial.Text), "0.00") & "?", vbYesNo + vbQuestion, "SEV") <> vbYes Then Exit Sub
-    Set rs = Consultar("dbo.usp_AbrirCaixa", "@TerminalCaixaID", CodigoLista(cboTerminal), "@SaldoInicial", Dinheiro(txtInicial.Text))
-    rs.Close: Atualizar
+
+    If MsgBox("Confirmar abertura com R$ " & Format$(Dinheiro(txtInicial.Text), "0.00") & "?", vbYesNo + vbQuestion, "SEV") <> vbYes Then
+        Exit Sub
+    End If
+    Set registros = Consultar("dbo.usp_AbrirCaixa", _
+        "@TerminalCaixaID", CodigoLista(cboTerminal), _
+        "@SaldoInicial", Dinheiro(txtInicial.Text))
+    registros.Close
+    Atualizar
     txtInicial.Text = ""
     MsgBox "Caixa aberto.", vbInformation, "SEV - Confirmação"
     Exit Sub
-Falha: ExibirErro Err.Description
+
+Falha:
+    ExibirErro Err.Description
 End Sub
+
 Private Sub cboCaixa_Click()
-    Dim rs As ADODB.Recordset
+    Dim registros As ADODB.Recordset
+
     On Error GoTo Falha
+
     mResumoValido = False
     EstadoCaixa
-    If cboCaixa.ListIndex < 0 Then Exit Sub
-    Set rs = Consultar("dbo.usp_CaixaResumo", "@CaixaID", CodigoLista(cboCaixa))
-    If Not rs.EOF Then
-        mEsperado = CCur(rs.Fields("DinheiroEsperado").Value)
+    If cboCaixa.ListIndex < 0 Then
+        Exit Sub
+    End If
+    Set registros = Consultar("dbo.usp_CaixaResumo", "@CaixaID", CodigoLista(cboCaixa))
+    If Not registros.EOF Then
+        mDinheiroEsperado = CCur(registros.Fields("DinheiroEsperado").Value)
         mResumoValido = True
-        lblResumo.Caption = "Dinheiro esperado   R$ " & Format$(mEsperado, "#,##0.00") & vbCrLf & _
-            "PIX   R$ " & Format$(rs.Fields("PixLiquido").Value, "#,##0.00") & "    Débito   R$ " & Format$(rs.Fields("DebitoLiquido").Value, "#,##0.00") & vbCrLf & _
-            "Crédito   R$ " & Format$(rs.Fields("CreditoLiquido").Value, "#,##0.00") & "    Eletrônicos   R$ " & Format$(rs.Fields("EletronicosLiquidos").Value, "#,##0.00")
+        lblResumo.Caption = "Dinheiro esperado   R$ " & Format$(mDinheiroEsperado, "#,##0.00") & vbCrLf & _
+            "PIX   R$ " & Format$(registros.Fields("PixLiquido").Value, "#,##0.00") & "    Débito   R$ " & Format$(registros.Fields("DebitoLiquido").Value, "#,##0.00") & vbCrLf & _
+            "Crédito   R$ " & Format$(registros.Fields("CreditoLiquido").Value, "#,##0.00") & "    Eletrônicos   R$ " & Format$(registros.Fields("EletronicosLiquidos").Value, "#,##0.00")
         lblResumo.ForeColor = RGB(20, 43, 74)
     End If
     EstadoCaixa
-    rs.Close
+    registros.Close
     Exit Sub
-Falha: ExibirErro Err.Description
+
+Falha:
+    ExibirErro Err.Description
 End Sub
+
 Private Sub cmdAtualizar_Click()
     On Error GoTo Falha
+
     Atualizar
     Exit Sub
-Falha: ExibirErro Err.Description
+
+Falha:
+    ExibirErro Err.Description
 End Sub
+
 Private Sub cmdMovimentar_Click()
-    Dim rs As ADODB.Recordset
+    Dim registros As ADODB.Recordset
+
     On Error GoTo Falha
-    If MsgBox("Confirmar movimento de dinheiro?", vbYesNo + vbQuestion) <> vbYes Then Exit Sub
-    Set rs = Consultar("dbo.usp_MovimentarCaixa", "@CaixaID", CodigoLista(cboCaixa), "@Tipo", cboTipo.Text, "@Valor", Dinheiro(txtValor.Text), "@Motivo", Trim$(txtMotivo.Text))
-    rs.Close: txtValor.Text = "": txtMotivo.Text = "": cboCaixa_Click
+
+    If MsgBox("Confirmar movimento de dinheiro?", vbYesNo + vbQuestion) <> vbYes Then
+        Exit Sub
+    End If
+    Set registros = Consultar("dbo.usp_MovimentarCaixa", _
+        "@CaixaID", CodigoLista(cboCaixa), _
+        "@Tipo", cboTipo.Text, _
+        "@Valor", Dinheiro(txtValor.Text), _
+        "@Motivo", Trim$(txtMotivo.Text))
+    registros.Close
+    txtValor.Text = ""
+    txtMotivo.Text = ""
+    cboCaixa_Click
     MsgBox "Movimento registrado.", vbInformation, "SEV - Confirmação"
     Exit Sub
-Falha: ExibirErro Err.Description
-End Sub
-Private Sub cmdFecharCaixa_Click()
-    Dim rs As ADODB.Recordset
-    On Error GoTo Falha
-    If MsgBox("Encerrar este caixa com o valor contado informado?", vbYesNo + vbQuestion) <> vbYes Then Exit Sub
-    Set rs = Consultar("dbo.usp_FecharCaixa", "@CaixaID", CodigoLista(cboCaixa), "@Conferido", Dinheiro(txtConferido.Text))
-    txtConferido.Text = ""
-    MsgBox "Caixa fechado. Diferença: R$ " & Format$(rs.Fields("Diferenca").Value, "0.00"), vbInformation, "SEV - Confirmação"
-    rs.Close: Atualizar
-    Exit Sub
-Falha: ExibirErro Err.Description
+
+Falha:
+    ExibirErro Err.Description
 End Sub
 
+Private Sub cmdFecharCaixa_Click()
+    Dim registros As ADODB.Recordset
+
+    On Error GoTo Falha
+
+    If MsgBox("Encerrar este caixa com o valor contado informado?", vbYesNo + vbQuestion) <> vbYes Then
+        Exit Sub
+    End If
+    ' O banco recalcula o saldo na transação de fechamento e registra a diferença.
+    Set registros = Consultar("dbo.usp_FecharCaixa", "@CaixaID", CodigoLista(cboCaixa), "@Conferido", Dinheiro(txtConferido.Text))
+    txtConferido.Text = ""
+    MsgBox "Caixa fechado. Diferença: R$ " & Format$(registros.Fields("Diferenca").Value, "0.00"), vbInformation, "SEV - Confirmação"
+    registros.Close
+    Atualizar
+    Exit Sub
+
+Falha:
+    ExibirErro Err.Description
+End Sub
 
 Private Sub Form_Resize()
-    If mVisualPronto And Me.WindowState <> vbMinimized Then OrganizarVisual Me
+    If mVisualPronto And Me.WindowState <> vbMinimized Then
+        OrganizarVisual Me
+    End If
 End Sub
 
 Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
-    If KeyCode = vbKeyEscape And Shift = 0 Then KeyCode = 0: Unload Me: Exit Sub
+    If KeyCode = vbKeyEscape And Shift = 0 Then
+        KeyCode = 0
+        Unload Me
+        Exit Sub
+    End If
 End Sub
 
 Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
-    If Not mVisualPronto Then Exit Sub
-    If Not PodeDescartar(Me, mInicial) Then Cancel = 1
+    If Not mVisualPronto Then
+        Exit Sub
+    End If
+    If Not PodeDescartar(Me, mEstadoInicial) Then
+        Cancel = 1
+    End If
 End Sub
 
 Private Sub EstadoCaixa()
     Dim diferenca As Currency
-    If Not mVisualPronto Then Exit Sub
+
+    If Not mVisualPronto Then
+        Exit Sub
+    End If
     cmdAbrir.Enabled = (cboTerminal.ListIndex >= 0 And Len(Trim$(txtInicial.Text)) > 0)
     cmdMovimentar.Enabled = mResumoValido And Len(Trim$(txtValor.Text)) > 0 And Len(Trim$(txtMotivo.Text)) > 0
     cmdFecharCaixa.Enabled = False
     Controls("uiDiferenca").Caption = "Selecione o caixa e informe o dinheiro contado."
     Controls("uiDiferenca").ForeColor = RGB(20, 43, 74)
-    If Not mResumoValido Then Exit Sub
+    If Not mResumoValido Then
+        Exit Sub
+    End If
     On Error GoTo Incompleto
-    diferenca = Dinheiro(txtConferido.Text) - mEsperado
+
+    diferenca = Dinheiro(txtConferido.Text) - mDinheiroEsperado
     Controls("uiDiferenca").Caption = "Diferença prevista   R$ " & Format$(diferenca, "#,##0.00")
     Controls("uiDiferenca").ForeColor = IIf(diferenca = 0, RGB(10, 105, 79), RGB(154, 79, 0))
     cmdFecharCaixa.Enabled = True
+
 Incompleto:
 End Sub
 

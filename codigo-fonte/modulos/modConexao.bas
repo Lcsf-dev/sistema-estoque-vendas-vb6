@@ -6,16 +6,25 @@ Private mServidor As String
 Private mBanco As String
 
 Private Function Opcao(ByVal chave As String, ByVal padrao As String) As String
-    Dim valor As String, n As Long, arquivo As String
+    Dim valor As String, caracteresLidos As Long, arquivo As String
+
     arquivo = App.Path & "\sev.ini"
     valor = String$(130, vbNullChar)
-    If Len(Dir$(arquivo)) > 0 Then padrao = ""
-    n = LerIni("Banco", chave, padrao, valor, Len(valor), arquivo)
-    valor = Left$(valor, n)
-    If n = 0 Or n > 64 Or valor Like "*[!A-Za-z0-9_.-]*" Then Err.Raise vbObjectError + 310, , "Confira o arquivo sev.ini."
-    If chave = "Instancia" And valor Like "*[!A-Za-z0-9_]*" Then Err.Raise vbObjectError + 310, , "Confira a instância em sev.ini."
+    If Len(Dir$(arquivo)) > 0 Then
+        padrao = ""
+    End If
+    caracteresLidos = LerIni("Banco", chave, padrao, valor, Len(valor), arquivo)
+    valor = Left$(valor, caracteresLidos)
+    If caracteresLidos = 0 Or caracteresLidos > 64 Or valor Like "*[!A-Za-z0-9_.-]*" Then
+        Err.Raise vbObjectError + 310, , "Confira o arquivo sev.ini."
+    End If
+    If chave = "Instancia" And valor Like "*[!A-Za-z0-9_]*" Then
+        Err.Raise vbObjectError + 310, , "Confira a instância em sev.ini."
+    End If
     If chave = "Nome" And valor Like "*[!A-Za-z0-9_]*" Then
-        If Not (UCase$(valor) Like "SEV_DB_#.#") Then Err.Raise vbObjectError + 310, , "Confira o banco em sev.ini."
+        If Not (UCase$(valor) Like "SEV_DB_#.#") Then
+            Err.Raise vbObjectError + 310, , "Confira o banco em sev.ini."
+        End If
     End If
     Opcao = valor
 End Function
@@ -30,7 +39,9 @@ End Function
 
 Public Function AbrirConexao() As ADODB.Connection
     Dim conexao As ADODB.Connection, inicio As Double, numero As Long, contexto As String
+
     On Error GoTo Falha
+
     inicio = Timer
     contexto = ContextoBanco()
     Set conexao = New ADODB.Connection
@@ -42,6 +53,7 @@ Public Function AbrirConexao() As ADODB.Connection
     conexao.Open
     Set AbrirConexao = conexao
     Exit Function
+
 Falha:
     numero = Err.Number
     RegistrarFalha "modConexao.AbrirConexao", "-", numero, inicio, "conectar", conexao
@@ -50,40 +62,54 @@ End Function
 
 Public Function PastaLocal() As String
     Dim pasta As String
+
     pasta = Environ$("LOCALAPPDATA")
-    If Len(pasta) = 0 Then Err.Raise vbObjectError + 311, , "Perfil local indisponível."
+    If Len(pasta) = 0 Then
+        Err.Raise vbObjectError + 311, , "Perfil local indisponível."
+    End If
     pasta = pasta & "\SEV"
-    If Len(Dir$(pasta, vbDirectory)) = 0 Then MkDir pasta
+    If Len(Dir$(pasta, vbDirectory)) = 0 Then
+        MkDir pasta
+    End If
     PastaLocal = pasta & "\"
 End Function
 
 Public Function DuracaoMs(ByVal inicio As Double) As Long
     Dim segundos As Double
+
     segundos = Timer - inicio
-    If segundos < 0 Then segundos = segundos + 86400#
+    If segundos < 0 Then
+        segundos = segundos + 86400#
+    End If
     DuracaoMs = CLng(segundos * 1000)
 End Function
 
-Public Sub RegistrarFalha(ByVal rotina As String, ByVal procedimento As String, ByVal numero As Long, ByVal inicio As Double, ByVal etapa As String, ByVal cn As ADODB.Connection, Optional ByVal operacao As String = "")
+Public Sub RegistrarFalha(ByVal rotina As String, ByVal procedimento As String, ByVal numero As Long, ByVal inicio As Double, ByVal etapa As String, ByVal conexaoBanco As ADODB.Connection, Optional ByVal operacao As String = "")
     Dim arquivo As String, canal As Integer, detalhe As ADODB.Error, codigos As String
     ' Lista permitida de metadados. Nunca persistir mensagens do provedor ou argumentos.
     On Error GoTo Saida
-    If Not cn Is Nothing Then
-        For Each detalhe In cn.Errors
+
+    If Not conexaoBanco Is Nothing Then
+        For Each detalhe In conexaoBanco.Errors
             codigos = codigos & " SQL=" & detalhe.NativeError & " ADO=" & detalhe.Number
         Next detalhe
     End If
     arquivo = PastaLocal() & "suporte.log"
     If Len(Dir$(arquivo)) > 0 Then
         If FileLen(arquivo) >= 1048576 Then
-            If Len(Dir$(arquivo & ".1")) > 0 Then Kill arquivo & ".1"
+            If Len(Dir$(arquivo & ".1")) > 0 Then
+                Kill arquivo & ".1"
+            End If
             Name arquivo As arquivo & ".1"
         End If
     End If
     canal = FreeFile
     Open arquivo For Append As #canal
     Print #canal, Format$(Now, "yyyy-mm-dd hh:nn:ss") & " " & rotina & " " & procedimento & " etapa=" & etapa & " erro=" & numero & codigos & " ms=" & DuracaoMs(inicio) & " operacao=" & operacao
+
 Saida:
     On Error Resume Next
-    If canal > 0 Then Close #canal
+    If canal > 0 Then
+        Close #canal
+    End If
 End Sub

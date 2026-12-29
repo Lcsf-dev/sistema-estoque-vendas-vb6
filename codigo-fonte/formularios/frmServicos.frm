@@ -61,7 +61,7 @@ Begin VB.Form frmServicos
       Height          =   420
       Caption         =   "Serviços não movimentam estoque. O cadastro será salvo como ativo."
    End
-   Begin VB.Label lblStatus
+   Begin VB.Label lblSituacaoServico
       Left            =   360
       Top             =   5100
       Width           =   6800
@@ -185,11 +185,12 @@ Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = False
 Option Explicit
+
 Private mVisualPronto As Boolean
-Private mInicial As String
-Private mRestaurando As Boolean
-Private mCodigo As Long
-Private mVersao As Variant
+Private mEstadoInicial As String
+Private mRestaurandoSelecao As Boolean
+Private mCodigoRegistro As Long
+Private mVersaoRegistro As Variant
 Private mAtivo As Boolean
 
 Private Sub cmdSalvar_Click()
@@ -202,12 +203,13 @@ Private Sub cmdSalvar_Click()
     Dim indice As Long
     Dim caractere As String
     Dim servicoID As Long
-    Dim rsAtualizacao As ADODB.Recordset
+    Dim resultadoAtualizacao As ADODB.Recordset
 
     On Error GoTo TratarErro
+
     nome = Trim$(txtNome.Text)
     descricao = Trim$(txtDescricao.Text)
-    lblStatus.Caption = ""
+    lblSituacaoServico.Caption = ""
 
     If Len(nome) = 0 Then
         MsgBox "Informe o nome do serviço.", vbExclamation, "Cadastro de serviços"
@@ -217,8 +219,8 @@ Private Sub cmdSalvar_Click()
 
     If Not LerPreco(txtPreco.Text, preco) Then
         MsgBox "Informe um preço entre 0 e 9.999.999.999,99." & vbCrLf & _
-               "Use até duas casas decimais, sem R$ ou separador de milhar." & vbCrLf & _
-               "Exemplo: 15,00", vbExclamation, "Preço inválido"
+            "Use até duas casas decimais, sem R$ ou separador de milhar." & vbCrLf & _
+            "Exemplo: 15,00", vbExclamation, "Preço inválido"
         txtPreco.SetFocus
         Exit Sub
     End If
@@ -245,21 +247,21 @@ Private Sub cmdSalvar_Click()
     End If
 
     cmdSalvar.Enabled = False
-    If mCodigo = 0 Then
+    If mCodigoRegistro = 0 Then
         servicoID = InserirServico(nome, descricao, preco, duracaoMinutos)
     Else
-        Set rsAtualizacao = Consultar("dbo.usp_ServicosAtualizar", "@ID", mCodigo, "@Versao", mVersao, _
+        Set resultadoAtualizacao = Consultar("dbo.usp_ServicosAtualizar", "@ID", mCodigoRegistro, "@Versao", mVersaoRegistro, _
             "@Nome", nome, "@Descricao", descricao, "@Preco", preco, "@DuracaoEstimadaMinutos", duracaoMinutos)
-        servicoID = mCodigo
-        rsAtualizacao.Close
+        servicoID = mCodigoRegistro
+        resultadoAtualizacao.Close
     End If
     cmdSalvar.Enabled = True
 
     MsgBox "Serviço salvo com sucesso!" & vbCrLf & _
-           "Código: " & CStr(servicoID), vbInformation, "SEV - Confirmação"
+        "Código: " & CStr(servicoID), vbInformation, "SEV - Confirmação"
     LimparCampos
     Pesquisar
-    lblStatus.Caption = "Último serviço salvo: código " & CStr(servicoID)
+    lblSituacaoServico.Caption = "Último serviço salvo: código " & CStr(servicoID)
     Exit Sub
 
 TratarErro:
@@ -276,8 +278,11 @@ Private Function LerPreco(ByVal texto As String, ByRef preco As Currency) As Boo
     Dim valor As Variant
 
     On Error GoTo Invalido
+
     texto = Trim$(texto)
-    If Len(texto) = 0 Then Exit Function
+    If Len(texto) = 0 Then
+        Exit Function
+    End If
     valor = CDec(0)
 
     ' Aceita vírgula ou ponto decimal, mas não agrupamento de milhares.
@@ -287,23 +292,37 @@ Private Function LerPreco(ByVal texto As String, ByRef preco As Currency) As Boo
             valor = valor * 10 + (Asc(caractere) - Asc("0"))
             If encontrouSeparador Then
                 casasDecimais = casasDecimais + 1
-                If casasDecimais > 2 Then Exit Function
+                If casasDecimais > 2 Then
+                    Exit Function
+                End If
             Else
                 digitosInteiros = digitosInteiros + 1
             End If
         ElseIf caractere = "," Or caractere = "." Then
-            If encontrouSeparador Then Exit Function
-            If digitosInteiros = 0 Then Exit Function
+            If encontrouSeparador Then
+                Exit Function
+            End If
+            If digitosInteiros = 0 Then
+                Exit Function
+            End If
             encontrouSeparador = True
         Else
             Exit Function
         End If
     Next indice
 
-    If encontrouSeparador And casasDecimais = 0 Then Exit Function
-    If casasDecimais = 1 Then valor = valor / CDec(10)
-    If casasDecimais = 2 Then valor = valor / CDec(100)
-    If valor > CDec(9999999999.99@) Then Exit Function
+    If encontrouSeparador And casasDecimais = 0 Then
+        Exit Function
+    End If
+    If casasDecimais = 1 Then
+        valor = valor / CDec(10)
+    End If
+    If casasDecimais = 2 Then
+        valor = valor / CDec(100)
+    End If
+    If valor > CDec(9999999999.99@) Then
+        Exit Function
+    End If
     preco = CCur(valor)
     LerPreco = True
     Exit Function
@@ -313,22 +332,26 @@ Invalido:
 End Function
 
 Private Sub cmdLimpar_Click()
-    If Not PodeDescartar(Me, mInicial) Then Exit Sub
+    If Not PodeDescartar(Me, mEstadoInicial) Then
+        Exit Sub
+    End If
     lstRegistros.ListIndex = -1
     LimparCampos
 End Sub
 
 Private Sub LimparCampos()
-    mCodigo = 0: mVersao = Null: mAtivo = True
-    ConfigurarSituacao cmdSituacao, lblTitulo, mCodigo, mAtivo
+    mCodigoRegistro = 0
+    mVersaoRegistro = Null
+    mAtivo = True
+    ConfigurarSituacao cmdSituacao, lblTitulo, mCodigoRegistro, mAtivo
     lblTitulo.Caption = "Novo serviço"
     txtNome.Text = ""
     txtDescricao.Text = ""
     txtPreco.Text = ""
     txtDuracao.Text = ""
-    lblStatus.Caption = ""
+    lblSituacaoServico.Caption = ""
     txtNome.SetFocus
-    mInicial = EstadoEdicao(Me)
+    mEstadoInicial = EstadoEdicao(Me)
 End Sub
 
 Private Sub cmdFechar_Click()
@@ -337,96 +360,134 @@ End Sub
 
 Private Sub Form_Load()
     On Error GoTo Falha
+
     PrepararVisual Me
     mVisualPronto = True
     OrganizarVisual Me
-    mVersao = Null
+    mVersaoRegistro = Null
     cmdSituacao.Enabled = False
     lblOrientacao.Caption = "Selecione na lista para editar. Limpar inicia um novo serviço."
     Pesquisar
-    mInicial = EstadoEdicao(Me)
+    mEstadoInicial = EstadoEdicao(Me)
     Exit Sub
+
 Falha:
     ExibirErro Err.Description
 End Sub
 
 Private Sub Pesquisar()
-    Dim rs As ADODB.Recordset
-    Set rs = Consultar("dbo.usp_ServicosListar", "@Busca", Trim$(txtBusca.Text), "@IncluirInativos", CBool(chkInativos.Value))
+    Dim registros As ADODB.Recordset
+
+    Set registros = Consultar("dbo.usp_ServicosListar", _
+        "@Busca", Trim$(txtBusca.Text), _
+        "@IncluirInativos", CBool(chkInativos.Value))
     lstRegistros.Clear
     lstRegistros.ToolTipText = "Selecione uma linha para ver os dados completos."
-    Do Until rs.EOF
-        lstRegistros.AddItem Coluna(CStr(rs.Fields("ServicoID").Value), 5) & Coluna(Texto(rs.Fields("Nome").Value), 15) & IIf(rs.Fields("Ativo").Value, "Ativo  ", "Inativo") & "  " & Coluna(Format$(rs.Fields("Preco").Value, "0.00"), 10, True)
-        lstRegistros.ItemData(lstRegistros.NewIndex) = CLng(rs.Fields("ServicoID").Value)
-        rs.MoveNext
+    Do Until registros.EOF
+        lstRegistros.AddItem Coluna(CStr(registros.Fields("ServicoID").Value), 5) & Coluna(Texto(registros.Fields("Nome").Value), 15) & IIf(registros.Fields("Ativo").Value, "Ativo  ", "Inativo") & "  " & Coluna(Format$(registros.Fields("Preco").Value, "0.00"), 10, True)
+        lstRegistros.ItemData(lstRegistros.NewIndex) = CLng(registros.Fields("ServicoID").Value)
+        registros.MoveNext
     Loop
-    rs.Close
+    registros.Close
     Controls("uiColunas").Caption = IIf(lstRegistros.ListCount = 0, "Nenhum registro encontrado.", Coluna("Cód.", 5) & Coluna("Nome", 15) & Coluna("Estado", 7) & Coluna("Preço R$", 10, True))
     AtualizarRolagem Me
 End Sub
 
 Private Sub cmdPesquisar_Click()
     On Error GoTo Falha
+
     Pesquisar
     Exit Sub
+
 Falha:
     ExibirErro Err.Description
 End Sub
 
 Private Sub lstRegistros_Click()
-    Dim rs As ADODB.Recordset
+    Dim registros As ADODB.Recordset
+
     On Error GoTo Falha
-    Dim anterior As Long
-    If mRestaurando Or lstRegistros.ListIndex < 0 Then Exit Sub
-    If Not PodeDescartar(Me, mInicial) Then
-        mRestaurando = True
-        lstRegistros.ListIndex = -1
-        For anterior = 0 To lstRegistros.ListCount - 1
-            If lstRegistros.ItemData(anterior) = mCodigo Then lstRegistros.ListIndex = anterior: Exit For
-        Next anterior
-        mRestaurando = False
+
+    Dim indiceAnterior As Long
+
+    If mRestaurandoSelecao Or lstRegistros.ListIndex < 0 Then
         Exit Sub
     End If
-    Set rs = Consultar("dbo.usp_ServicosObter", "@ID", lstRegistros.ItemData(lstRegistros.ListIndex))
-    If rs.EOF Then Err.Raise vbObjectError + 1, , "Serviço não encontrado."
-    mCodigo = CLng(rs.Fields("ServicoID").Value)
-    mVersao = rs.Fields("Versao").Value
-    mAtivo = CBool(rs.Fields("Ativo").Value)
-    ConfigurarSituacao cmdSituacao, lblTitulo, mCodigo, mAtivo
-    txtNome.Text = Texto(rs.Fields("Nome").Value)
-    txtDescricao.Text = Texto(rs.Fields("Descricao").Value)
-    txtPreco.Text = Format$(rs.Fields("Preco").Value, "0.00")
-    txtDuracao.Text = Texto(rs.Fields("DuracaoEstimadaMinutos").Value)
-    lblTitulo.Caption = "Editando serviço " & CStr(mCodigo) & IIf(mAtivo, " - ativo", " - inativo")
-    rs.Close
-    mInicial = EstadoEdicao(Me)
+    If Not PodeDescartar(Me, mEstadoInicial) Then
+        mRestaurandoSelecao = True
+        lstRegistros.ListIndex = -1
+        For indiceAnterior = 0 To lstRegistros.ListCount - 1
+            If lstRegistros.ItemData(indiceAnterior) = mCodigoRegistro Then
+                lstRegistros.ListIndex = indiceAnterior
+                Exit For
+            End If
+        Next indiceAnterior
+        mRestaurandoSelecao = False
+        Exit Sub
+    End If
+    Set registros = Consultar("dbo.usp_ServicosObter", "@ID", lstRegistros.ItemData(lstRegistros.ListIndex))
+    If registros.EOF Then
+        Err.Raise vbObjectError + 1, , "Serviço não encontrado."
+    End If
+    mCodigoRegistro = CLng(registros.Fields("ServicoID").Value)
+    mVersaoRegistro = registros.Fields("Versao").Value
+    mAtivo = CBool(registros.Fields("Ativo").Value)
+    ConfigurarSituacao cmdSituacao, lblTitulo, mCodigoRegistro, mAtivo
+    txtNome.Text = Texto(registros.Fields("Nome").Value)
+    txtDescricao.Text = Texto(registros.Fields("Descricao").Value)
+    txtPreco.Text = Format$(registros.Fields("Preco").Value, "0.00")
+    txtDuracao.Text = Texto(registros.Fields("DuracaoEstimadaMinutos").Value)
+    lblTitulo.Caption = "Editando serviço " & CStr(mCodigoRegistro) & IIf(mAtivo, " - ativo", " - inativo")
+    registros.Close
+    mEstadoInicial = EstadoEdicao(Me)
     Exit Sub
+
 Falha:
     ExibirErro Err.Description
 End Sub
 
 Private Sub cmdSituacao_Click()
-    Dim rs As ADODB.Recordset
+    Dim registros As ADODB.Recordset
+
     On Error GoTo Falha
-    If mCodigo = 0 Then Err.Raise vbObjectError + 1, , "Selecione um serviço na lista."
-    If Not PodeDescartar(Me, mInicial) Then Exit Sub
-    If MsgBox(IIf(mAtivo, "Desativar", "Ativar") & " este serviço?", vbYesNo + vbQuestion, "SEV") <> vbYes Then Exit Sub
-    Set rs = Consultar("dbo.usp_ServicosSituacao", "@ID", mCodigo, "@Ativo", Not mAtivo, "@Versao", mVersao)
-    rs.Close
+
+    If mCodigoRegistro = 0 Then
+        Err.Raise vbObjectError + 1, , "Selecione um serviço na lista."
+    End If
+    If Not PodeDescartar(Me, mEstadoInicial) Then
+        Exit Sub
+    End If
+    If MsgBox(IIf(mAtivo, "Desativar", "Ativar") & " este serviço?", vbYesNo + vbQuestion, "SEV") <> vbYes Then
+        Exit Sub
+    End If
+    Set registros = Consultar("dbo.usp_ServicosSituacao", _
+        "@ID", mCodigoRegistro, _
+        "@Ativo", Not mAtivo, _
+        "@Versao", mVersaoRegistro)
+    registros.Close
     LimparCampos
     Pesquisar
     Exit Sub
+
 Falha:
     ExibirErro Err.Description
 End Sub
 
 Private Sub Form_Resize()
-    If mVisualPronto And Me.WindowState <> vbMinimized Then OrganizarVisual Me
+    If mVisualPronto And Me.WindowState <> vbMinimized Then
+        OrganizarVisual Me
+    End If
 End Sub
 
 Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
-    If KeyCode = vbKeyEscape And Shift = 0 Then KeyCode = 0: Unload Me: Exit Sub
-    If Shift <> 0 Then Exit Sub
+    If KeyCode = vbKeyEscape And Shift = 0 Then
+        KeyCode = 0
+        Unload Me
+        Exit Sub
+    End If
+    If Shift <> 0 Then
+        Exit Sub
+    End If
     If KeyCode = vbKeyF3 And cmdPesquisar.Enabled Then
         KeyCode = 0
         cmdPesquisar_Click
@@ -442,6 +503,10 @@ Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
 End Sub
 
 Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
-    If Not mVisualPronto Then Exit Sub
-    If Not PodeDescartar(Me, mInicial) Then Cancel = 1
+    If Not mVisualPronto Then
+        Exit Sub
+    End If
+    If Not PodeDescartar(Me, mEstadoInicial) Then
+        Cancel = 1
+    End If
 End Sub

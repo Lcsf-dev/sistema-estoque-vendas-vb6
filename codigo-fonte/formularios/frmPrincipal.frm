@@ -46,7 +46,7 @@ Begin VB.Form frmPrincipal
       Height = 450
       Style = 1
    End
-   Begin VB.CommandButton cmdLogs
+   Begin VB.CommandButton cmdRegistros
       Caption = "Abrir pasta de logs"
       Visible = 0
       Left = 0
@@ -180,85 +180,106 @@ Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = False
 Option Explicit
+
 Private mVisualPronto As Boolean
 
 Private Sub cmdTestarConexao_Click()
-    Dim inicio As Double, rs As ADODB.Recordset, estado As String
+    Dim inicio As Double, registros As ADODB.Recordset, estado As String
+
     On Error GoTo Falha
-    If Controls("uiDiagnostico").Visible Then ExibirDiagnostico "": Exit Sub
+
+    If Controls("uiDiagnostico").Visible Then
+        ExibirDiagnostico ""
+        Exit Sub
+    End If
     inicio = Timer
-    Set rs = Consultar("dbo.usp_Diagnostico")
+    Set registros = Consultar("dbo.usp_Diagnostico")
     estado = "Conectado em " & CStr(DuracaoMs(inicio)) & " ms" & vbCrLf & _
-        "Aplicativo SEV 1.3   |   Schema " & Format$(rs.Fields("VersaoBanco").Value, "000") & vbCrLf & _
-        "SQL Server " & Texto(rs.Fields("Servidor").Value) & vbCrLf & _
+        "Aplicativo SEV 1.3   |   Estrutura " & Format$(registros.Fields("VersaoBanco").Value, "000") & vbCrLf & _
+        "SQL Server " & Texto(registros.Fields("Servidor").Value) & vbCrLf & _
         "Verificado em " & Format$(Now, "dd/mm/yyyy hh:nn:ss")
-    rs.Close
+    registros.Close
     ExibirDiagnostico estado
     Exit Sub
+
 Falha:
     ExibirDiagnostico "Conexão ou consulta indisponível. Confira sev.ini e a migração 007." & vbCrLf & "SEV 1.3  |  " & Format$(Now, "dd/mm/yyyy hh:nn:ss")
 End Sub
 
 Private Sub ExibirDiagnostico(ByVal estado As String)
-    Dim i As Long, nome As Variant, aberto As Boolean
+    Dim indiceItem As Long, nome As Variant, aberto As Boolean
+
     aberto = (Len(estado) > 0)
     Controls("uiDiagnostico").Caption = "Diagnóstico" & vbCrLf & vbCrLf & estado
     Controls("uiDiagnostico").Visible = aberto
     cmdTestarConexao.Caption = IIf(aberto, "Voltar ao painel", "Diagnóstico")
     cmdTestarConexao.BackColor = IIf(aberto, RGB(155, 220, 240), RGB(224, 235, 249))
     DestacarMenu Me, IIf(aberto, 11, -1)
-    cmdLogs.Visible = aberto And PerfilAtual = "Administrador"
+    cmdRegistros.Visible = aberto And PerfilAtual = "Administrador"
     For Each nome In Array("uiVendas", "uiMinimo", "uiAlertas", "uiRecentes", "uiOrientacao")
         Controls(CStr(nome)).Visible = Not aberto
     Next nome
-    For i = 0 To 6
-        Controls("uiDia" & i).Visible = Not aberto
-        Controls("uiBarra" & i).Visible = Not aberto And Val(Controls("uiBarra" & i).Tag) > 0
-    Next i
+    For indiceItem = 0 To 6
+        Controls("uiDia" & indiceItem).Visible = Not aberto
+        Controls("uiBarra" & indiceItem).Visible = Not aberto And Val(Controls("uiBarra" & indiceItem).Tag) > 0
+    Next indiceItem
 End Sub
 
-Private Sub cmdLogs_Click()
+Private Sub cmdRegistros_Click()
     On Error GoTo Falha
-    If PerfilAtual <> "Administrador" Then Exit Sub
+
+    If PerfilAtual <> "Administrador" Then
+        Exit Sub
+    End If
     Shell "explorer.exe " & Chr$(34) & PastaLocal() & Chr$(34), vbNormalFocus
     Exit Sub
+
 Falha:
     ExibirErro "Não foi possível abrir a pasta local."
 End Sub
 
 Private Sub AtualizarDetalhes()
-    Dim rs As ADODB.Recordset, i As Long, pico As Double, linha As String
-    Set rs = Consultar("dbo.usp_PainelDias")
-    Do Until rs.EOF
-        If rs.Fields("Total").Value > pico Then pico = rs.Fields("Total").Value
-        rs.MoveNext
+    Dim registros As ADODB.Recordset, indiceItem As Long, pico As Double, linha As String
+
+    Set registros = Consultar("dbo.usp_PainelDias")
+    Do Until registros.EOF
+        If registros.Fields("Total").Value > pico Then
+            pico = registros.Fields("Total").Value
+        End If
+        registros.MoveNext
     Loop
-    rs.MoveFirst
-    For i = 0 To 6
-        Controls("uiDia" & i).Caption = Format$(rs.Fields("Dia").Value, "dd/mm") & "   " & Format$(rs.Fields("Total").Value, "#,##0.00")
-        Controls("uiBarra" & i).Tag = "0"
-        If pico > 0 Then Controls("uiBarra" & i).Tag = Str$(CDbl(rs.Fields("Total").Value) / pico)
-        Controls("uiBarra" & i).Visible = (rs.Fields("Total").Value > 0)
-        rs.MoveNext
-    Next i
-    rs.Close
+    registros.MoveFirst
+    For indiceItem = 0 To 6
+        Controls("uiDia" & indiceItem).Caption = Format$(registros.Fields("Dia").Value, "dd/mm") & "   " & Format$(registros.Fields("Total").Value, "#,##0.00")
+        Controls("uiBarra" & indiceItem).Tag = "0"
+        If pico > 0 Then
+            Controls("uiBarra" & indiceItem).Tag = Str$(CDbl(registros.Fields("Total").Value) / pico)
+        End If
+        Controls("uiBarra" & indiceItem).Visible = (registros.Fields("Total").Value > 0)
+        registros.MoveNext
+    Next indiceItem
+    registros.Close
     OrganizarVisual Me
-    Set rs = Consultar("dbo.usp_ConsultaOperacional", "@Tipo", "VENDAS", "@Inicio", Date - 6, "@Fim", Date, "@Linhas", 5)
-    For i = 1 To 5
-        If rs.EOF Then Exit For
-        linha = linha & Format$(rs.Fields("DataVenda").Value, "dd/mm hh:nn") & "  " & IIf(rs.Fields("Status").Value = "CANCELADA", "Cancelada", "R$ " & Format$(rs.Fields("TotalVenda").Value, "#,##0.00")) & vbCrLf & vbCrLf
-        rs.MoveNext
-    Next i
-    rs.Close
+    Set registros = Consultar("dbo.usp_ConsultaOperacional", "@Tipo", "VENDAS", "@Inicio", Date - 6, "@Fim", Date, "@Linhas", 5)
+    For indiceItem = 1 To 5
+        If registros.EOF Then
+            Exit For
+        End If
+        linha = linha & Format$(registros.Fields("DataVenda").Value, "dd/mm hh:nn") & "  " & IIf(registros.Fields("Status").Value = "CANCELADA", "Cancelada", "R$ " & Format$(registros.Fields("TotalVenda").Value, "#,##0.00")) & vbCrLf & vbCrLf
+        registros.MoveNext
+    Next indiceItem
+    registros.Close
     Controls("uiVendas").Caption = IIf(Len(linha) = 0, "Sem vendas em 7 dias.", linha)
     linha = ""
-    Set rs = Consultar("dbo.usp_ConsultaOperacional", "@Tipo", "MINIMO", "@Inicio", Date, "@Fim", Date, "@Linhas", 5)
-    For i = 1 To 5
-        If rs.EOF Then Exit For
-        linha = linha & Texto(rs.Fields("EstoqueAtual").Value) & " un.  " & Left$(Texto(rs.Fields("Nome").Value), 21) & vbCrLf & vbCrLf
-        rs.MoveNext
-    Next i
-    rs.Close
+    Set registros = Consultar("dbo.usp_ConsultaOperacional", "@Tipo", "MINIMO", "@Inicio", Date, "@Fim", Date, "@Linhas", 5)
+    For indiceItem = 1 To 5
+        If registros.EOF Then
+            Exit For
+        End If
+        linha = linha & Texto(registros.Fields("EstoqueAtual").Value) & " un.  " & Left$(Texto(registros.Fields("Nome").Value), 21) & vbCrLf & vbCrLf
+        registros.MoveNext
+    Next indiceItem
+    registros.Close
     Controls("uiMinimo").Caption = IIf(Len(linha) = 0, "Sem alertas.", linha)
 End Sub
 
@@ -330,14 +351,16 @@ Private Sub Form_Load()
     cmdOperacao(2).Enabled = cmdEstoque.Enabled
     OrganizarVisual Me
 End Sub
+
 Private Sub Form_Unload(Cancel As Integer)
-    Dim rs As ADODB.Recordset
+    Dim registros As ADODB.Recordset
+
     On Error Resume Next
-    If Len(TokenSessao) > 0 Then
-        Set rs = Consultar("dbo.usp_Sair")
-        rs.Close
+    If Len(IdentificadorSessao) > 0 Then
+        Set registros = Consultar("dbo.usp_Sair")
+        registros.Close
     End If
-    TokenSessao = ""
+    IdentificadorSessao = ""
 End Sub
 
 Private Sub cmdPDV_Click()
@@ -371,34 +394,44 @@ Private Sub cmdConfiguracoes_Click()
 End Sub
 
 Private Sub AtualizarPainel()
-    Dim rs As ADODB.Recordset
+    Dim registros As ADODB.Recordset
+
     On Error GoTo Falha
+
     ExibirDiagnostico ""
-    Set rs = Consultar("dbo.usp_PainelResumo")
-    Me.Controls("uiEstabelecimento").Caption = Texto(rs.Fields("Estabelecimento").Value)
-    Me.Controls("uiValor0").Caption = Texto(rs.Fields("VendasHoje").Value)
-    Me.Controls("uiValor1").Caption = "R$ " & Format$(rs.Fields("TotalHoje").Value, "#,##0.00")
-    Me.Controls("uiValor2").Caption = Texto(rs.Fields("ProdutosNoMinimo").Value)
-    Me.Controls("uiValor3").Caption = Texto(rs.Fields("CaixasAbertos").Value)
-    Me.Controls("uiValor2").ForeColor = IIf(CLng(rs.Fields("ProdutosNoMinimo").Value) > 0, RGB(152, 83, 0), RGB(12, 108, 76))
+    Set registros = Consultar("dbo.usp_PainelResumo")
+    Me.Controls("uiEstabelecimento").Caption = Texto(registros.Fields("Estabelecimento").Value)
+    Me.Controls("uiValor0").Caption = Texto(registros.Fields("VendasHoje").Value)
+    Me.Controls("uiValor1").Caption = "R$ " & Format$(registros.Fields("TotalHoje").Value, "#,##0.00")
+    Me.Controls("uiValor2").Caption = Texto(registros.Fields("ProdutosNoMinimo").Value)
+    Me.Controls("uiValor3").Caption = Texto(registros.Fields("CaixasAbertos").Value)
+    Me.Controls("uiValor2").ForeColor = IIf(CLng(registros.Fields("ProdutosNoMinimo").Value) > 0, RGB(152, 83, 0), RGB(12, 108, 76))
     Me.Controls("uiHoje").Caption = Format$(Date, "dd/mm/yyyy")
-    rs.Close
+    registros.Close
     AtualizarDetalhes
     lblPainel.Caption = "SEV 1.3  |  " & NomeUsuarioAtual & "  |  Conectado  |  " & Format$(Now, "hh:nn:ss")
     Exit Sub
+
 Falha:
     lblPainel.Caption = "Não foi possível atualizar o resumo: " & Err.Description
 End Sub
+
 Private Sub cmdAtualizarPainel_Click()
     AtualizarPainel
 End Sub
 
 Private Sub Form_Resize()
-    If mVisualPronto And Me.WindowState <> vbMinimized Then OrganizarVisual Me
+    If mVisualPronto And Me.WindowState <> vbMinimized Then
+        OrganizarVisual Me
+    End If
 End Sub
 
 Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
-    If KeyCode = vbKeyEscape Then KeyCode = 0: ExibirDiagnostico "": Exit Sub
+    If KeyCode = vbKeyEscape Then
+        KeyCode = 0
+        ExibirDiagnostico ""
+        Exit Sub
+    End If
     If Shift = 0 And KeyCode = vbKeyF9 And cmdPDV.Enabled Then
         KeyCode = 0
         cmdPDV_Click
@@ -407,9 +440,15 @@ End Sub
 
 Private Sub cmdOperacao_Click(Index As Integer)
     Select Case Index
-        Case 0: cmdPDV_Click
-        Case 1: cmdCaixa_Click
-        Case 2: If cmdEstoque.Enabled Then cmdEstoque_Click
-        Case 3: cmdConsultas_Click
+        Case 0
+            cmdPDV_Click
+        Case 1
+            cmdCaixa_Click
+        Case 2
+            If cmdEstoque.Enabled Then
+                cmdEstoque_Click
+            End If
+        Case 3
+            cmdConsultas_Click
     End Select
 End Sub

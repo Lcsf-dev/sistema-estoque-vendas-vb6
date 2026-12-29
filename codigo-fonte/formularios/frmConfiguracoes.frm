@@ -95,7 +95,7 @@ Begin VB.Form frmConfiguracoes
       Caption = "Salvar configurações"
       TabIndex = 5
    End
-   Begin VB.CommandButton cmdBackup
+   Begin VB.CommandButton cmdCopiaSeguranca
       Left = 3800
       Top = 4800
       Width = 3800
@@ -103,7 +103,7 @@ Begin VB.Form frmConfiguracoes
       Caption = "Criar e verificar backup"
       TabIndex = 6
    End
-   Begin VB.Label lblBackup
+   Begin VB.Label lblCopiaSeguranca
       Left = 300
       Top = 5500
       Width = 8300
@@ -117,67 +117,102 @@ Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = False
 Option Explicit
+
 Private mVisualPronto As Boolean
-Private mInicial As String
+Private mEstadoInicial As String
 
 Private Sub Form_Load()
-    Dim rs As ADODB.Recordset
+    Dim registros As ADODB.Recordset
+
     On Error GoTo Falha
+
     PrepararVisual Me
     mVisualPronto = True
     OrganizarVisual Me
-    Set rs = Consultar("dbo.usp_ConfiguracoesObter")
-    txtNome.Text = Texto(rs.Fields("NomeEstabelecimento").Value)
-    chkNegativo.Value = IIf(rs.Fields("PermitirEstoqueNegativo").Value, 1, 0): rs.Close
-    Set rs = Consultar("dbo.usp_PerfisListar")
-    Do Until rs.EOF
-        Select Case Texto(rs.Fields("Nome").Value)
-            Case "Administrador": txtAdministrador.Text = Texto(rs.Fields("PercentualMaximoDesconto").Value)
-            Case "Gerente": txtGerente.Text = Texto(rs.Fields("PercentualMaximoDesconto").Value)
-            Case "Vendedor": txtVendedor.Text = Texto(rs.Fields("PercentualMaximoDesconto").Value)
+    Set registros = Consultar("dbo.usp_ConfiguracoesObter")
+    txtNome.Text = Texto(registros.Fields("NomeEstabelecimento").Value)
+    chkNegativo.Value = IIf(registros.Fields("PermitirEstoqueNegativo").Value, 1, 0)
+    registros.Close
+    Set registros = Consultar("dbo.usp_PerfisListar")
+    Do Until registros.EOF
+        Select Case Texto(registros.Fields("Nome").Value)
+            Case "Administrador"
+                txtAdministrador.Text = Texto(registros.Fields("PercentualMaximoDesconto").Value)
+            Case "Gerente"
+                txtGerente.Text = Texto(registros.Fields("PercentualMaximoDesconto").Value)
+            Case "Vendedor"
+                txtVendedor.Text = Texto(registros.Fields("PercentualMaximoDesconto").Value)
         End Select
-        rs.MoveNext
+        registros.MoveNext
     Loop
-    rs.Close
-    Set rs = Consultar("dbo.usp_Diagnostico")
-    lblBackup.Caption = "Sem backup verificado registrado pelo aplicativo."
-    If Not IsNull(rs.Fields("UltimoBackup").Value) Then lblBackup.Caption = "Último backup verificado pelo aplicativo em " & Format$(rs.Fields("UltimoBackup").Value, "dd/mm/yyyy hh:nn:ss")
-    rs.Close
-    mInicial = EstadoEdicao(Me)
+    registros.Close
+    Set registros = Consultar("dbo.usp_Diagnostico")
+    lblCopiaSeguranca.Caption = "Sem backup verificado registrado pelo aplicativo."
+    If Not IsNull(registros.Fields("UltimoBackup").Value) Then
+        lblCopiaSeguranca.Caption = "Último backup verificado pelo aplicativo em " & Format$(registros.Fields("UltimoBackup").Value, "dd/mm/yyyy hh:nn:ss")
+    End If
+    registros.Close
+    mEstadoInicial = EstadoEdicao(Me)
     Exit Sub
-Falha: ExibirErro Err.Description
-End Sub
-Private Sub cmdSalvar_Click()
-    Dim rs As ADODB.Recordset
-    On Error GoTo Falha
-    Set rs = Consultar("dbo.usp_ConfiguracoesSalvar", "@Nome", Trim$(txtNome.Text), "@PermitirNegativo", CBool(chkNegativo.Value), "@LimiteAdministrador", Dinheiro(txtAdministrador.Text), "@LimiteGerente", Dinheiro(txtGerente.Text), "@LimiteVendedor", Dinheiro(txtVendedor.Text))
-    mInicial = EstadoEdicao(Me)
-    rs.Close: MsgBox "Configurações salvas.", vbInformation
-    Exit Sub
-Falha: ExibirErro Err.Description
-End Sub
-Private Sub cmdBackup_Click()
-    Dim rs As ADODB.Recordset
-    On Error GoTo Falha
-    cmdBackup.Enabled = False
-    Dim arquivo As String
-    arquivo = CriarBackup()
-    lblBackup.Caption = "Backup verificado em " & Format$(Now, "dd/mm/yyyy hh:nn") & vbCrLf & arquivo
-    cmdBackup.Enabled = True
-    MsgBox lblBackup.Caption, vbInformation, "SEV - Confirmação"
-    Exit Sub
+
 Falha:
-    cmdBackup.Enabled = True: ExibirErro Err.Description
+    ExibirErro Err.Description
 End Sub
 
+Private Sub cmdSalvar_Click()
+    Dim registros As ADODB.Recordset
+
+    On Error GoTo Falha
+
+    Set registros = Consultar("dbo.usp_ConfiguracoesSalvar", _
+        "@Nome", Trim$(txtNome.Text), _
+        "@PermitirNegativo", CBool(chkNegativo.Value), _
+        "@LimiteAdministrador", Dinheiro(txtAdministrador.Text), _
+        "@LimiteGerente", Dinheiro(txtGerente.Text), _
+        "@LimiteVendedor", Dinheiro(txtVendedor.Text))
+    mEstadoInicial = EstadoEdicao(Me)
+    registros.Close
+    MsgBox "Configurações salvas.", vbInformation
+    Exit Sub
+
+Falha:
+    ExibirErro Err.Description
+End Sub
+
+Private Sub cmdCopiaSeguranca_Click()
+    Dim registros As ADODB.Recordset
+
+    On Error GoTo Falha
+
+    cmdCopiaSeguranca.Enabled = False
+    Dim arquivo As String
+
+    arquivo = CriarCopiaSeguranca()
+    lblCopiaSeguranca.Caption = "Backup verificado em " & Format$(Now, "dd/mm/yyyy hh:nn") & vbCrLf & arquivo
+    cmdCopiaSeguranca.Enabled = True
+    MsgBox lblCopiaSeguranca.Caption, vbInformation, "SEV - Confirmação"
+    Exit Sub
+
+Falha:
+    cmdCopiaSeguranca.Enabled = True
+    ExibirErro Err.Description
+End Sub
 
 Private Sub Form_Resize()
-    If mVisualPronto And Me.WindowState <> vbMinimized Then OrganizarVisual Me
+    If mVisualPronto And Me.WindowState <> vbMinimized Then
+        OrganizarVisual Me
+    End If
 End Sub
 
 Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
-    If KeyCode = vbKeyEscape And Shift = 0 Then KeyCode = 0: Unload Me: Exit Sub
-    If Shift <> 0 Then Exit Sub
+    If KeyCode = vbKeyEscape And Shift = 0 Then
+        KeyCode = 0
+        Unload Me
+        Exit Sub
+    End If
+    If Shift <> 0 Then
+        Exit Sub
+    End If
     If KeyCode = vbKeyF2 And cmdSalvar.Enabled Then
         KeyCode = 0
         cmdSalvar_Click
@@ -185,6 +220,10 @@ Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
 End Sub
 
 Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
-    If Not mVisualPronto Then Exit Sub
-    If Not PodeDescartar(Me, mInicial) Then Cancel = 1
+    If Not mVisualPronto Then
+        Exit Sub
+    End If
+    If Not PodeDescartar(Me, mEstadoInicial) Then
+        Cancel = 1
+    End If
 End Sub

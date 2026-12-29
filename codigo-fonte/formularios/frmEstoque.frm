@@ -116,66 +116,101 @@ Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = False
 Option Explicit
-Private mVisualPronto As Boolean
-Private mInicial As String
 
-Private mSaldo As Double
+Private mVisualPronto As Boolean
+Private mEstadoInicial As String
+
+Private mSaldoEstoque As Double
 Private mSaldoValido As Boolean
 
 Private Sub Form_Load()
     On Error GoTo Falha
+
     PrepararVisual Me
     mVisualPronto = True
     OrganizarVisual Me
     PopularLista cboProduto, Consultar("dbo.usp_ProdutosListar"), "ProdutoID", "Nome"
-    cboTipo.AddItem "Entrada / acréscimo": cboTipo.AddItem "Saída / redução": cboTipo.ListIndex = 0
-    mInicial = EstadoEdicao(Me)
+    cboTipo.AddItem "Entrada / acréscimo"
+    cboTipo.AddItem "Saída / redução"
+    cboTipo.ListIndex = 0
+    mEstadoInicial = EstadoEdicao(Me)
     Exit Sub
-Falha: ExibirErro Err.Description
+
+Falha:
+    ExibirErro Err.Description
 End Sub
+
 Private Sub cmdGravar_Click()
-    Dim rs As ADODB.Recordset
+    Dim registros As ADODB.Recordset
+
     On Error GoTo Falha
-    If Len(Trim$(txtMotivo.Text)) = 0 Then Err.Raise vbObjectError + 320, , "Informe o motivo."
-    If MsgBox("Confirmar esta movimentação de estoque?", vbYesNo + vbQuestion, "SEV") <> vbYes Then Exit Sub
-    Set rs = Consultar("dbo.usp_EstoqueMovimentar", "@ProdutoID", CodigoLista(cboProduto), "@Tipo", IIf(cboTipo.ListIndex = 0, "E", "S"), "@Quantidade", Inteiro(txtQuantidade.Text, 1), "@Motivo", Trim$(txtMotivo.Text))
-    MsgBox "Movimentação registrada. Saldo: " & Texto(rs.Fields("EstoqueAtual").Value), vbInformation, "SEV - Confirmação"
-    mSaldo = CDbl(rs.Fields("EstoqueAtual").Value)
-    rs.Close: txtQuantidade.Text = "": txtMotivo.Text = ""
+
+    If Len(Trim$(txtMotivo.Text)) = 0 Then
+        Err.Raise vbObjectError + 320, , "Informe o motivo."
+    End If
+    If MsgBox("Confirmar esta movimentação de estoque?", vbYesNo + vbQuestion, "SEV") <> vbYes Then
+        Exit Sub
+    End If
+    ' A previsão da tela pode estar desatualizada. O banco confere o saldo sob bloqueio.
+    Set registros = Consultar("dbo.usp_EstoqueMovimentar", _
+        "@ProdutoID", CodigoLista(cboProduto), _
+        "@Tipo", IIf(cboTipo.ListIndex = 0, "E", "S"), _
+        "@Quantidade", Inteiro(txtQuantidade.Text, 1), _
+        "@Motivo", Trim$(txtMotivo.Text))
+    MsgBox "Movimentação registrada. Saldo: " & Texto(registros.Fields("EstoqueAtual").Value), vbInformation, "SEV - Confirmação"
+    mSaldoEstoque = CDbl(registros.Fields("EstoqueAtual").Value)
+    registros.Close
+    txtQuantidade.Text = ""
+    txtMotivo.Text = ""
     Exit Sub
-Falha: ExibirErro Err.Description
+
+Falha:
+    ExibirErro Err.Description
 End Sub
+
 Private Sub cmdFechar_Click()
     Unload Me
 End Sub
 
-
 Private Sub Form_Resize()
-    If mVisualPronto And Me.WindowState <> vbMinimized Then OrganizarVisual Me
+    If mVisualPronto And Me.WindowState <> vbMinimized Then
+        OrganizarVisual Me
+    End If
 End Sub
 
 Private Sub cmdPesquisar_Click()
     On Error GoTo Falha
+
     mSaldoValido = False
-    PopularLista cboProduto, Consultar("dbo.usp_ProdutosListar", "@Busca", Trim$(txtBusca.Text), "@IncluirInativos", False), "ProdutoID", "Nome"
+    PopularLista cboProduto, Consultar("dbo.usp_ProdutosListar", _
+        "@Busca", Trim$(txtBusca.Text), _
+        "@IncluirInativos", False), "ProdutoID", "Nome"
     AtualizarPrevisao
     Exit Sub
-Falha: ExibirErro Err.Description
+
+Falha:
+    ExibirErro Err.Description
 End Sub
 
 Private Sub cboProduto_Click()
-    Dim rs As ADODB.Recordset
+    Dim registros As ADODB.Recordset
+
     On Error GoTo Falha
+
     mSaldoValido = False
     AtualizarPrevisao
-    If cboProduto.ListIndex < 0 Then Exit Sub
-    Set rs = Consultar("dbo.usp_ProdutosObter", "@ID", CodigoLista(cboProduto))
-    mSaldo = CDbl(rs.Fields("EstoqueAtual").Value)
+    If cboProduto.ListIndex < 0 Then
+        Exit Sub
+    End If
+    Set registros = Consultar("dbo.usp_ProdutosObter", "@ID", CodigoLista(cboProduto))
+    mSaldoEstoque = CDbl(registros.Fields("EstoqueAtual").Value)
     mSaldoValido = True
-    rs.Close
+    registros.Close
     AtualizarPrevisao
     Exit Sub
-Falha: ExibirErro Err.Description
+
+Falha:
+    ExibirErro Err.Description
 End Sub
 
 Private Sub cboTipo_Click()
@@ -192,25 +227,44 @@ End Sub
 
 Private Sub AtualizarPrevisao()
     Dim previsto As Double
-    If Not mVisualPronto Then Exit Sub
+
+    If Not mVisualPronto Then
+        Exit Sub
+    End If
     cmdGravar.Enabled = False
     Controls("uiSubtitulo").Caption = "Selecione um produto."
-    If Not mSaldoValido Then Exit Sub
+    If Not mSaldoValido Then
+        Exit Sub
+    End If
     Controls("uiSubtitulo").ForeColor = IIf(cboTipo.ListIndex = 0, RGB(10, 105, 79), RGB(166, 54, 33))
-    Controls("uiSubtitulo").Caption = "Saldo atual  " & mSaldo & " un.   /   " & cboTipo.Text
+    Controls("uiSubtitulo").Caption = "Saldo atual  " & mSaldoEstoque & " un.   /   " & cboTipo.Text
     On Error GoTo Incompleto
-    previsto = mSaldo + IIf(cboTipo.ListIndex = 0, 1, -1) * CDbl(Inteiro(txtQuantidade.Text, 1))
+
+    previsto = mSaldoEstoque + IIf(cboTipo.ListIndex = 0, 1, -1) * CDbl(Inteiro(txtQuantidade.Text, 1))
     cmdGravar.Enabled = (Len(Trim$(txtMotivo.Text)) > 0)
     Controls("uiSubtitulo").Caption = Controls("uiSubtitulo").Caption & "   /   Previsto  " & previsto & " un."
+
 Incompleto:
 End Sub
 
 Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
-    If KeyCode = vbKeyF3 And Shift = 0 Then KeyCode = 0: cmdPesquisar_Click: Exit Sub
-    If KeyCode = vbKeyEscape And Shift = 0 Then KeyCode = 0: Unload Me: Exit Sub
+    If KeyCode = vbKeyF3 And Shift = 0 Then
+        KeyCode = 0
+        cmdPesquisar_Click
+        Exit Sub
+    End If
+    If KeyCode = vbKeyEscape And Shift = 0 Then
+        KeyCode = 0
+        Unload Me
+        Exit Sub
+    End If
 End Sub
 
 Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
-    If Not mVisualPronto Then Exit Sub
-    If Not PodeDescartar(Me, mInicial) Then Cancel = 1
+    If Not mVisualPronto Then
+        Exit Sub
+    End If
+    If Not PodeDescartar(Me, mEstadoInicial) Then
+        Cancel = 1
+    End If
 End Sub

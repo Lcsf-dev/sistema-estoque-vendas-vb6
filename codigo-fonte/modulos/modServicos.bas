@@ -2,8 +2,8 @@ Attribute VB_Name = "modServicos"
 Option Explicit
 
 Public Function InserirServico(ByVal nome As String, _
-    ByVal descricao As String, ByVal preco As Currency, _
-    ByVal duracaoMinutos As Variant) As Long
+        ByVal descricao As String, ByVal preco As Currency, _
+        ByVal duracaoMinutos As Variant) As Long
 
     Dim conexao As ADODB.Connection
     Dim comando As ADODB.Command
@@ -12,8 +12,10 @@ Public Function InserirServico(ByVal nome As String, _
     Dim descricaoErro As String
 
     Dim inicio As Double
+
     inicio = Timer
     On Error GoTo TratarErro
+
     Set conexao = AbrirConexao()
     Set comando = New ADODB.Command
     Set comando.ActiveConnection = conexao
@@ -40,7 +42,7 @@ Public Function InserirServico(ByVal nome As String, _
         "@ServicoID", adInteger, adParamOutput)
 
     comando.Parameters.Append comando.CreateParameter( _
-        "@Token", adGUID, adParamInput, , "{" & TokenSessao & "}")
+        "@Token", adGUID, adParamInput, , "{" & IdentificadorSessao & "}")
     comando.Execute , , adExecuteNoRecords
     InserirServico = CLng(comando.Parameters("@ServicoID").Value)
 
@@ -49,10 +51,13 @@ Finalizar:
     Set parametroPreco = Nothing
     Set comando = Nothing
     If Not conexao Is Nothing Then
-        If conexao.State <> adStateClosed Then conexao.Close
+        If conexao.State <> adStateClosed Then
+            conexao.Close
+        End If
     End If
     Set conexao = Nothing
     On Error GoTo 0
+
     If numeroErro <> 0 Then
         Err.Raise numeroErro, "modServicos.InserirServico", descricaoErro
     End If
