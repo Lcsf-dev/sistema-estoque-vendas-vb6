@@ -12,10 +12,11 @@ Este documento relaciona os arquivos necessários para reconstruir o schema a pa
 | 4 | [004_IntegrarServicoExistente.sql](../database/migracoes/004_IntegrarServicoExistente.sql) | Procedure de serviço compatível com a sessão autenticada |
 | 5 | [005_AuditoriaCadastros.sql](../database/migracoes/005_AuditoriaCadastros.sql) | Cinco triggers de auditoria |
 | 6 | [006_PainelRelatorios.sql](../database/migracoes/006_PainelRelatorios.sql) | View de vendas finalizadas e procedures de indicadores/relatórios |
+| 7 | [007_Confiabilidade.sql](../database/migracoes/007_Confiabilidade.sql) | Histórico, reconciliação, painel, caixa, paginação e funções SQL |
 
 **003 antecede 002 por dependência de sessão**, não por ordenação numérica. Prefira o [instalador PowerShell](../database/Instalar-Banco.ps1), que codifica essa sequência. A estrutura possui sua própria transação; as migrações seguintes são agrupadas em outra transação. A criação do banco não é desfeita automaticamente caso uma etapa falhe.
 
-## As 17 tabelas
+## As 19 tabelas
 
 | Domínio | Tabelas | Finalidade |
 |---|---|---|
@@ -25,8 +26,9 @@ Este documento relaciona os arquivos necessários para reconstruir o schema a pa
 | Venda | Vendas, ItensVenda, PagamentosVenda | Cabeçalho, composição e distribuição financeira |
 | Estoque | MovimentacoesEstoque | Histórico das entradas e saídas por produto |
 | Administração | Configuracoes, Auditoria | Preferências operacionais e rastreabilidade |
+| Sustentação | HistoricoMigracoes, ChavesEncerradas | Versões e bloqueio de envios atrasados |
 
-Todas são criadas na estrutura inicial, exceto `SessoesAplicacao`, criada na migração 003. Veja os campos no [dicionário](DICIONARIO.md), os vínculos no [DER](DER.md) e as definições completas no SQL, sem depender de screenshots do SSMS.
+A estrutura inicial cria 16 tabelas. A 003 inclui sessões e a 007 acrescenta duas tabelas de controle. Veja os campos no [dicionário](DICIONARIO.md), os vínculos no [DER](DER.md) e as definições completas no SQL, sem depender de screenshots do SSMS.
 
 ## Integridade e índices
 
@@ -44,4 +46,4 @@ A instalação insere **três perfis, um terminal de caixa e uma configuração*
 
 ## Instalar não é atualizar
 
-Os arquivos atuais compõem a instalação completa. Não existe um executor genérico de migrações pendentes com controle de versão instalado. Para evoluir uma base existente, planeje uma migração específica; não reexecute a estrutura inicial. O nome alternativo pode ser informado ao instalador, mas a conexão do VB6 precisa apontar explicitamente para ele.
+A migração 007 cria `HistoricoMigracoes` e `ChavesEncerradas` após as 17 tabelas anteriores. Amplia `Vendas` e separa as funções `sev_operacao` e `sev_backup`. Para passar de 006 a 007, siga o [guia de atualização](ATUALIZACAO.md). A ordem da linha de base é 001, 003, 002, 004, 005, 006.

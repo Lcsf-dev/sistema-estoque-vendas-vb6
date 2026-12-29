@@ -21,7 +21,8 @@ Não execute novamente `001_EstruturaInicial.sql` no banco já criado. A implant
 2. `002_Cadastros.sql`: rowversion e manutenção de cadastros.
 3. `004_IntegrarServicoExistente.sql`: integração da procedure original de serviços com sessão.
 4. `005_AuditoriaCadastros.sql`: triggers com antes/depois das alterações.
-5. `006_PainelRelatorios.sql`: view, painel e relatório de produtos/serviços.
+5. `006_PainelRelatorios.sql` cria a view, o painel e o relatório de produtos e serviços.
+6. `007_Confiabilidade.sql` registra migrações, protege a repetição de vendas e separa permissões. Inclui paginação e resumo por forma de pagamento.
 
 A ordem numérica difere da ordem de execução porque os cadastros dependem da validação de sessão criada em 003. Os arquivos de migração instalados ficam em `database\migracoes`. Scripts usam UTF-8; fontes VB6 usam Windows-1252.
 
@@ -30,7 +31,9 @@ A ordem numérica difere da ordem de execução porque os cadastros dependem da 
 - Produto movimenta estoque; serviço não. Valores e descrições dos itens são copiados para preservar o histórico.
 - Finalizar venda, registrar pagamento, baixar estoque e movimentar caixa formam uma única transação.
 - Produtos são bloqueados em ordem de código; uma unidade não pode ser vendida duas vezes se estoque negativo estiver desabilitado.
-- Cada tentativa de venda recebe GUID; a repetição da mesma chave devolve a venda existente.
+- O PDV preserva o GUID em `%LOCALAPPDATA%\SEV` antes da chamada ADO. Mantém uma trava por usuário do aplicativo no perfil Windows e confere servidor e banco ao reabrir.
+- A finalização compara usuário e resumo do caixa, cliente, desconto e XML sob `sp_getapplock`. A consulta de recuperação toma a mesma trava e encerra chaves sem registro. O carrinho não é persistido.
+- `modConexao` valida `sev.ini` e centraliza o log técnico. `modInterface` organiza as telas. Recursos `.frx` acompanham os formulários e devem ser versionados juntos.
 - Pagamentos precisam somar exatamente o total. Troco só existe em dinheiro. Valores financeiros usam DECIMAL(12,2) no SQL e Currency no VB6.
 - Cancelamento não exclui a venda; altera status e cria movimentos inversos. Não pode ser repetido.
 - Sangria e estorno em dinheiro respeitam o saldo disponível.

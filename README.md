@@ -4,11 +4,13 @@
 
 🖥️ **VB6 + ADO** · 🗄️ **SQL Server / T-SQL** · 🧩 **Stored procedures** · 🎨 **Interface adaptável**
 
-O SEV reúne operações comerciais locais em uma aplicação desktop. O projeto explora a evolução de software legado com foco em integridade dos dados, regras transacionais e organização da interface. A versão **1.2** inclui painel com indicadores, menu lateral e layouts que aproveitam o redimensionamento das janelas.
+O SEV reúne operações comerciais locais em uma aplicação desktop. O projeto explora a evolução de software legado com foco em integridade dos dados, regras transacionais e organização da interface. A versão **1.3** adiciona recuperação de vendas, diagnóstico, identidade visual e migração incremental. **Antes de usar um banco existente**, siga o [guia de atualização e retorno](docs/ATUALIZACAO.md). Consulte também o [guia de sustentação](docs/SUSTENTACAO.md).
 
-## 🖥️ Tela do sistema
+## 🖥️ Painel do SEV 1.3
 
-![Painel do SEV com indicadores, menu lateral e atalhos para vendas, caixa e estoque](docs/imagens/SEV.png)
+![Painel do SEV com indicadores, menu lateral e atalhos para vendas, caixa e estoque](docs/imagens/SEV-1.3.png)
+
+Captura do executável de teste com dados fictícios em uma base isolada.
 
 ## 🎯 O problema de negócio
 
@@ -33,7 +35,7 @@ Esse cenário orienta a modelagem, as transações e as validações implementad
 
 ## 🗄️ Engenharia de dados — por onde começar
 
-O schema completo contém **17 tabelas, 45 stored procedures, 5 triggers e 1 view**. Os scripts de criação estão versionados; não é necessário um arquivo de backup para instalar uma base nova.
+O schema completo contém **19 tabelas, 48 stored procedures, 5 triggers e 1 view**. Os scripts de criação estão versionados; não é necessário um arquivo de backup para instalar uma base nova.
 
 | O que avaliar | Código e documentação |
 |---|---|
@@ -44,6 +46,7 @@ O schema completo contém **17 tabelas, 45 stored procedures, 5 triggers e 1 vie
 | Venda, caixa, estoque e cancelamento | [Operações transacionais](database/migracoes/003_Operacoes.sql) |
 | Edição concorrente com `rowversion` | [Procedures de cadastros](database/migracoes/002_Cadastros.sql) |
 | Auditoria de valores anteriores e novos | [Triggers de auditoria](database/migracoes/005_AuditoriaCadastros.sql) |
+| Recuperação de vendas, diagnóstico, paginação e funções SQL | [Confiabilidade](database/migracoes/007_Confiabilidade.sql) |
 | View e agregações para o painel | [Painel e relatórios](database/migracoes/006_PainelRelatorios.sql) |
 | Agregações sem multiplicar itens por pagamentos | [Consulta de vendas por período](database/consultas/001_VendasPorPeriodo.sql) |
 | Todos os módulos SQL e seus arquivos | [Inventário completo](docs/INVENTARIO_SQL.md) |
@@ -66,7 +69,7 @@ A interface coleta dados e apresenta resultados. O banco valida sessão, perfil 
 ### Decisões que sustentam a implementação
 
 - **Atomicidade:** venda, itens, pagamentos, baixa de estoque e movimentos de caixa são confirmados na mesma transação. Falhas provocam rollback.
-- **Repetição segura:** a venda recebe uma chave de operação. `sp_getapplock` serializa tentativas com a mesma chave; uma repetição retorna a venda já registrada.
+- **Repetição segura:** a venda recebe uma chave de operação. `sp_getapplock` serializa tentativas com a mesma chave; a repetição exige o mesmo operador e conteúdo.
 - **Concorrência:** `UPDLOCK`/`HOLDLOCK` protegem decisões de estoque e caixa. Produtos são bloqueados em ordem de código para reduzir o risco de deadlocks.
 - **Edição sem sobrescrita silenciosa:** a versão do cadastro é comparada por `rowversion` antes da alteração.
 - **Histórico financeiro:** descrição, preço e custo são preservados nos itens da venda. Cancelamentos criam estornos, sem apagar a operação original.
@@ -102,15 +105,15 @@ cd sistema-estoque-vendas-vb6
 ### 2. Criar uma base nova
 
 ```powershell
-.\database\Instalar-Banco.ps1 -Servidor '.\SQLEXPRESS' -BancoDestino 'SEV_DB'
+.\database\Instalar-Banco.ps1 -Servidor '.\SQLEXPRESS' -BancoDestino 'SEV_DB_1.3'
 ```
 
-O instalador **recusa um banco de destino existente**. Ele cria a estrutura e aplica os módulos na ordem de dependência. Não use esse comando como atualização de um banco já instalado. Para a alternativa via `sqlcmd`, consulte o [guia do banco](database/README.md).
+O instalador **recusa um banco de destino existente**. Ele cria a estrutura e aplica os módulos na ordem de dependência. Não use esse comando como atualização de um banco já instalado. O roteiro SQLCMD mantém o nome legado `SEV_DB`. Para criar `SEV_DB_1.3`, use o instalador PowerShell.
 
 ### 3. Abrir o aplicativo
 
 1. Abra `src/SistemaEstoqueVendas.vbp` no VB6 e confira a referência ADO.
-2. Confira `src/modConexao.bas`: instância `.\SQLEXPRESS`, banco `SEV_DB`, autenticação Windows.
+2. Para mudar a conexão Windows, copie `sev.exemplo.ini` como `sev.ini` junto ao EXE ou ao VBP durante o desenvolvimento.
 3. Pressione **F5** e crie seu administrador no primeiro acesso.
 4. Cadastre os dados necessários e abra um caixa antes de registrar vendas.
 5. Para gerar o executável, use **File → Make SistemaEstoqueVendas.exe**. O aplicativo é de 32 bits.
@@ -127,7 +130,7 @@ O repositório inclui um runner de integração SQL que cria um banco exclusivo 
 
 Os cenários abrangem venda mista, troco, repetição de requisição, estoque insuficiente, pagamentos divergentes, cancelamento, fechamento, edição concorrente e autorização. O runner é executado manualmente; **não há CI hospedada configurada**.
 
-O [registro de validação](docs/VALIDACAO.md) distingue verificações já realizadas de limitações conhecidas. A atualização deste portfólio é documental: não representa uma nova execução dos testes.
+O [registro de validação](docs/VALIDACAO.md) distingue verificações já realizadas de limitações conhecidas. O ensaio da 1.3 incluiu atualização, restauração isolada e interrupção do processo no PDV.
 
 ## 📂 Organização do repositório
 
@@ -138,7 +141,8 @@ database/
   migracoes/          Sessões, evolução do schema e módulos SQL
   procedures/         Referência da procedure original de serviços
   consultas/          Exemplo analítico somente leitura
-  diagnostico/        Consultas de metadados
+  diagnostico/        Metadados e conciliação sem escrita
+recursos/             Marca e ícones da aplicação
   testes/             Runner e cenários de integração
 docs/                 Arquitetura, decisões, modelo de dados e guias
 ```

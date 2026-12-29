@@ -2,6 +2,12 @@
 
 ```mermaid
 erDiagram
+    Usuarios ||--o{ ChavesEncerradas : reconcilia
+    HistoricoMigracoes {
+        int Ordem PK
+        varchar ScriptSQL UK
+        datetime2 RegistradoEm
+    }
     Perfis ||--o{ Usuarios : define
     Usuarios ||--o{ SessoesAplicacao : possui
     Usuarios ||--o{ Vendas : realiza

@@ -1,13 +1,13 @@
 # Inventário SQL
 
-Inventário conferido durante a preparação inicial do repositório: **45 procedures, 5 triggers e 1 view**. Todas têm fonte correspondente. Não contém exportação de dados.
+Inventário pelos fontes até 007 com **48 procedures, 5 triggers e 1 view**. Todas têm fonte correspondente. Não contém exportação de dados.
 
 | Objeto | Tipo | Fonte |
 |---|---|---|
 | `dbo.usp_AbrirCaixa` | P | [003_Operacoes.sql](../database/migracoes/003_Operacoes.sql) |
 | `dbo.usp_AutenticarUsuario` | P | [003_Operacoes.sql](../database/migracoes/003_Operacoes.sql) |
 | `dbo.usp_BackupCriar` | P | [003_Operacoes.sql](../database/migracoes/003_Operacoes.sql) |
-| `dbo.usp_CaixaResumo` | P | [003_Operacoes.sql](../database/migracoes/003_Operacoes.sql) |
+| `dbo.usp_CaixaResumo` | P | [007_Confiabilidade.sql](../database/migracoes/007_Confiabilidade.sql) |
 | `dbo.usp_CaixasListar` | P | [003_Operacoes.sql](../database/migracoes/003_Operacoes.sql) |
 | `dbo.usp_CancelarVenda` | P | [003_Operacoes.sql](../database/migracoes/003_Operacoes.sql) |
 | `dbo.usp_CategoriasListar` | P | [002_Cadastros.sql](../database/migracoes/002_Cadastros.sql) |
@@ -20,10 +20,13 @@ Inventário conferido durante a preparação inicial do repositório: **45 proce
 | `dbo.usp_ClientesSituacao` | P | [002_Cadastros.sql](../database/migracoes/002_Cadastros.sql) |
 | `dbo.usp_ConfiguracoesObter` | P | [003_Operacoes.sql](../database/migracoes/003_Operacoes.sql) |
 | `dbo.usp_ConfiguracoesSalvar` | P | [003_Operacoes.sql](../database/migracoes/003_Operacoes.sql) |
-| `dbo.usp_ConsultaOperacional` | P | [003_Operacoes.sql](../database/migracoes/003_Operacoes.sql) |
+| `dbo.usp_ConsultaOperacional` | P | [007_Confiabilidade.sql](../database/migracoes/007_Confiabilidade.sql) |
 | `dbo.usp_EstoqueMovimentar` | P | [003_Operacoes.sql](../database/migracoes/003_Operacoes.sql) |
 | `dbo.usp_FecharCaixa` | P | [003_Operacoes.sql](../database/migracoes/003_Operacoes.sql) |
-| `dbo.usp_FinalizarVenda` | P | [003_Operacoes.sql](../database/migracoes/003_Operacoes.sql) |
+| `dbo.usp_Diagnostico` | P | [007_Confiabilidade.sql](../database/migracoes/007_Confiabilidade.sql) |
+| `dbo.usp_FinalizarVenda` | P | [007_Confiabilidade.sql](../database/migracoes/007_Confiabilidade.sql) |
+| `dbo.usp_PainelDias` | P | [007_Confiabilidade.sql](../database/migracoes/007_Confiabilidade.sql) |
+| `dbo.usp_ReconciliarVenda` | P | [007_Confiabilidade.sql](../database/migracoes/007_Confiabilidade.sql) |
 | `dbo.usp_FornecedoresListar` | P | [002_Cadastros.sql](../database/migracoes/002_Cadastros.sql) |
 | `dbo.usp_FornecedoresObter` | P | [002_Cadastros.sql](../database/migracoes/002_Cadastros.sql) |
 | `dbo.usp_FornecedoresSalvar` | P | [002_Cadastros.sql](../database/migracoes/002_Cadastros.sql) |
@@ -56,4 +59,4 @@ Inventário conferido durante a preparação inicial do repositório: **45 proce
 | `dbo.trg_Servicos_Auditoria` | TR | [005_AuditoriaCadastros.sql](../database/migracoes/005_AuditoriaCadastros.sql) |
 | `dbo.vw_VendasFinalizadas` | V | [006_PainelRelatorios.sql](../database/migracoes/006_PainelRelatorios.sql) |
 
-Legenda: **P** = stored procedure; **TR** = trigger; **V** = view. As 17 tabelas e sua ordem de criação estão no [mapa de criação SQL](MAPA_CRIACAO_SQL.md).
+Legenda: **P** = stored procedure; **TR** = trigger; **V** = view. As 19 tabelas e sua ordem de criação estão no [mapa de criação SQL](MAPA_CRIACAO_SQL.md).

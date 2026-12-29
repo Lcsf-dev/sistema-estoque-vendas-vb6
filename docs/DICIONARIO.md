@@ -1,6 +1,14 @@
 # Dicionário de dados
 
-Gerado a partir dos metadados do banco de validação com todas as migrações aplicadas.
+Metadados da base de validação com complemento da migração 007 conforme o DDL.
+
+## Complemento 007
+
+| Tabela | Campos | Uso |
+|---|---|---|
+| HistoricoMigracoes | Ordem int PK, ScriptSQL varchar(80) único, RegistradoEm datetime2 | Ordem de dependência e data de reconhecimento da versão |
+| ChavesEncerradas | Chave uniqueidentifier PK, UsuarioID int FK, EncerradaEm datetime2 | Bloqueio de tentativas sem venda após reconciliação |
+| Vendas | ResumoOperacao binary(32) nulo | Resumo do pedido para comparar repetições. Vendas legadas permanecem com NULL |
 
 ## Auditoria
 

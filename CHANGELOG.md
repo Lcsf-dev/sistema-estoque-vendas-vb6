@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 1.3 — Sustentação e confiabilidade
+
+- Marca do cubo, recursos incorporados, escala, atalhos, painel de sete dias e diagnóstico.
+- Registro local da chave antes da venda, reconciliação sem reenvio, proteção contra conteúdo divergente e conferência de estornos.
+- Migração 007, perfis SQL de execução, configuração local, logs rotativos e instalação por usuário.
+- [Validação e limites](docs/VALIDACAO.md) e [atualização de uma base 1.2](docs/ATUALIZACAO.md).
+
 ## Documentação do portfólio
 
 - README atualizado para a interface entregue na versão 1.2.
