@@ -24,7 +24,7 @@ Não execute novamente `001_EstruturaInicial.sql` no banco já criado. A implant
 5. `006_PainelRelatorios.sql` cria a view, o painel e o relatório de produtos e serviços.
 6. `007_Confiabilidade.sql` registra migrações, protege a repetição de vendas e separa permissões. Inclui paginação e resumo por forma de pagamento.
 
-A ordem numérica difere da ordem de execução porque os cadastros dependem da validação de sessão criada em 003. Os arquivos de migração instalados ficam em `database\migracoes`. Scripts usam UTF-8; fontes VB6 usam Windows-1252.
+A ordem numérica difere da ordem de execução porque os cadastros dependem da validação de sessão criada em 003. Os arquivos de migração instalados ficam em `banco-de-dados\migracoes`. Scripts usam UTF-8; fontes VB6 usam Windows-1252.
 
 ## Regras centrais
 

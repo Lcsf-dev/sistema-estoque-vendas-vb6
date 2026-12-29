@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Executavel=(Join-Path $PSScriptRoot 'bin\1.3\SistemaEstoqueVendas.exe'),
+    [string]$Executavel=(Join-Path $PSScriptRoot 'compilacao\SistemaEstoqueVendas.exe'),
     [string]$Destino=(Join-Path $env:LOCALAPPDATA 'Programas\SEV\1.3'),
     [string]$PastaAtalho=[Environment]::GetFolderPath('DesktopDirectory')
 )

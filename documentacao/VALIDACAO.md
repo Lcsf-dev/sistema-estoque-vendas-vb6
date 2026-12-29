@@ -2,7 +2,7 @@
 
 ## SEV 1.3
 
-- Compilação VB6 em `bin\1.3\SistemaEstoqueVendas.exe` com sucesso. Os recursos binários contêm imagens de 16, 32 e 48 px.
+- Compilação VB6 em `compilacao\SistemaEstoqueVendas.exe` com sucesso. Os recursos binários contêm imagens de 16, 32 e 48 px.
 - Instalação nova em banco temporário com 19 tabelas, 48 procedures, 5 triggers, 1 view e zero usuários. O primeiro acesso criou o administrador fictício. O PDV bloqueou a finalização sem caixa.
 - O runner aplicou a base até 006 e cadastrou dados de teste. O atualizador gerou backup com checksum, verificou a mídia, aplicou 007 e ignorou a reexecução. A restauração em outra base passou por DBCC CHECKDB e preservou o saldo. Corrigida uma conexão ociosa que impedia remover a cópia do ensaio.
 - Testes SQL concluídos com sessão, permissões, operador diferente, conteúdo diferente, chave encerrada, trava concorrente, recuperação após commit, venda mista, estorno por meio de pagamento, paginação, caixa, auditoria, rowversion e conciliação.

@@ -2,7 +2,7 @@
 
 ## 1. Regras operacionais no SQL Server
 
-As [procedures de operação](../database/migracoes/003_Operacoes.sql) concentram validação e persistência. Isso permite confirmar ou desfazer conjuntamente venda, pagamentos e movimentos, enquanto os formulários cuidam da interação. O compromisso é acoplar parte relevante do domínio ao SQL Server; mudanças de comportamento exigem evolução coordenada do VB6 e do T-SQL.
+As [procedures de operação](../banco-de-dados/migracoes/003_Operacoes.sql) concentram validação e persistência. Isso permite confirmar ou desfazer conjuntamente venda, pagamentos e movimentos, enquanto os formulários cuidam da interação. O compromisso é acoplar parte relevante do domínio ao SQL Server; mudanças de comportamento exigem evolução coordenada do VB6 e do T-SQL.
 
 ## 2. Atomicidade, repetição e concorrência são problemas diferentes
 
@@ -20,17 +20,17 @@ Dinheiro, PIX e cartões são discriminados para que pagamentos eletrônicos nã
 
 ## 4. Relatórios com cardinalidade explícita
 
-Uma venda pode ter vários itens e vários pagamentos. Somar depois de juntar essas duas coleções diretamente pode multiplicar valores. A [consulta por período](../database/consultas/001_VendasPorPeriodo.sql) mantém consultas separadas para totais de vendas e totais de itens, sem juntar pagamentos aos itens. O exemplo demonstra a decisão de modelagem da consulta, sem alegar medição de desempenho.
+Uma venda pode ter vários itens e vários pagamentos. Somar depois de juntar essas duas coleções diretamente pode multiplicar valores. A [consulta por período](../banco-de-dados/consultas/001_VendasPorPeriodo.sql) mantém consultas separadas para totais de vendas e totais de itens, sem juntar pagamentos aos itens. O exemplo demonstra a decisão de modelagem da consulta, sem alegar medição de desempenho.
 
 ## 5. Acesso e limites de segurança
 
-[modSeguranca](../src/modSeguranca.bas) usa PBKDF2-HMAC-SHA256, salt aleatório e 600 mil iterações. A senha é codificada em UTF-16LE para essa implementação. As procedures validam sessão e perfil; ocultar ou desabilitar um botão não é a única barreira de autorização.
+[modSeguranca](../codigo-fonte/modulos/modSeguranca.bas) usa PBKDF2-HMAC-SHA256, salt aleatório e 600 mil iterações. A senha é codificada em UTF-16LE para essa implementação. As procedures validam sessão e perfil; ocultar ou desabilitar um botão não é a única barreira de autorização.
 
 A conexão usa a identidade Windows. Uma pessoa com privilégios administrativos no SQL Server pode acessar os dados diretamente, independentemente do perfil do aplicativo. `Trust Server Certificate=True` facilita a conexão local, mas não valida a cadeia do certificado do servidor. Uma implantação compartilhada exige desenho de permissões mínimas, certificados e distribuição do aplicativo; não é apresentada como pronta para esse cenário.
 
 ## 6. Evoluir a interface preservando os eventos
 
-[modInterface](../src/modInterface.bas) aplica tema, tipografia e posicionamento nos formulários existentes. Painel, PDV e cadastros têm layouts próprios; telas auxiliares usam uma organização comum. Os atalhos chamam os eventos já existentes e respeitam controles habilitados. O uso de controles nativos evita adicionar uma biblioteca visual paga, mas mantém limitações de aparência e de DPI do VB6.
+[modInterface](../codigo-fonte/modulos/modInterface.bas) aplica tema, tipografia e posicionamento nos formulários existentes. Painel, PDV e cadastros têm layouts próprios; telas auxiliares usam uma organização comum. Os atalhos chamam os eventos já existentes e respeitam controles habilitados. O uso de controles nativos evita adicionar uma biblioteca visual paga, mas mantém limitações de aparência e de DPI do VB6.
 
 ## 7. Reprodutibilidade com escopo explícito
 

@@ -9,7 +9,7 @@ Anote horário, estação, tela, versão, ação e resultado esperado. No painel
 1. Pare a venda e mantenha o mesmo usuário, estação, perfil Windows e banco. Não exclua `venda_<id>.pendente`. Não refaça o pedido em outro terminal.
 2. Compare horário, rotina, etapa, código ADO/SQL e GUID no log. Quando o processo é encerrado abruptamente, pode haver apenas o arquivo pendente. A primeira linha identifica o banco e a segunda guarda a chave.
 3. Após restabelecer a conexão, use Finalizar ou reabra o PDV. A procedure de reconciliação aguarda a trava da venda. Se não existir registro, encerra a chave para recusar envios tardios. Não reenvia os dados.
-4. Para investigação autorizada, vincule `@Chave` como uniqueidentifier à consulta abaixo na base de origem. Execute também [a conciliação](../database/diagnostico/002_Conciliar.sql).
+4. Para investigação autorizada, vincule `@Chave` como uniqueidentifier à consulta abaixo na base de origem. Execute também [a conciliação](../banco-de-dados/diagnostico/002_Conciliar.sql).
 
 ```sql
 SELECT VendaID, NumeroVenda, Status, TotalVenda,

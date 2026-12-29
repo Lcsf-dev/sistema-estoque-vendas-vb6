@@ -4,11 +4,11 @@
 
 🖥️ **VB6 + ADO** · 🗄️ **SQL Server / T-SQL** · 🧩 **Stored procedures** · 🎨 **Interface adaptável**
 
-O SEV reúne operações comerciais locais em uma aplicação desktop. O projeto explora a evolução de software legado com foco em integridade dos dados, regras transacionais e organização da interface. A versão **1.3** adiciona recuperação de vendas, diagnóstico, identidade visual e migração incremental. **Antes de usar um banco existente**, siga o [guia de atualização e retorno](docs/ATUALIZACAO.md). Consulte também o [guia de sustentação](docs/SUSTENTACAO.md).
+O SEV reúne operações comerciais locais em uma aplicação desktop. O projeto explora a evolução de software legado com foco em integridade dos dados, regras transacionais e organização da interface. A versão **1.3** adiciona recuperação de vendas, diagnóstico, identidade visual e migração incremental. **Antes de usar um banco existente**, siga o [guia de atualização e retorno](documentacao/ATUALIZACAO.md). Consulte também o [guia de sustentação](documentacao/SUSTENTACAO.md).
 
 ## 🖥️ Painel do SEV 1.3
 
-![Painel do SEV com indicadores, menu lateral e atalhos para vendas, caixa e estoque](docs/imagens/SEV-1.3.png)
+![Painel do SEV com indicadores, menu lateral e atalhos para vendas, caixa e estoque](imagens/capturas-de-tela/SEV-1.3.png)
 
 Captura do executável de teste com dados fictícios em uma base isolada.
 
@@ -39,17 +39,17 @@ O schema completo contém **19 tabelas, 48 stored procedures, 5 triggers e 1 vie
 
 | O que avaliar | Código e documentação |
 |---|---|
-| Criação do banco, tabelas, PKs, FKs, CHECKs, índices e valores iniciais | [Estrutura inicial](database/estrutura/001_EstruturaInicial.sql) |
-| Ordem de criação e responsabilidade de cada tabela | [Mapa de criação SQL](docs/MAPA_CRIACAO_SQL.md) |
-| Tipos, nulabilidade e campos | [Dicionário de dados](docs/DICIONARIO.md) |
-| Relacionamentos entre entidades | [Diagrama ER](docs/DER.md) |
-| Venda, caixa, estoque e cancelamento | [Operações transacionais](database/migracoes/003_Operacoes.sql) |
-| Edição concorrente com `rowversion` | [Procedures de cadastros](database/migracoes/002_Cadastros.sql) |
-| Auditoria de valores anteriores e novos | [Triggers de auditoria](database/migracoes/005_AuditoriaCadastros.sql) |
-| Recuperação de vendas, diagnóstico, paginação e funções SQL | [Confiabilidade](database/migracoes/007_Confiabilidade.sql) |
-| View e agregações para o painel | [Painel e relatórios](database/migracoes/006_PainelRelatorios.sql) |
-| Agregações sem multiplicar itens por pagamentos | [Consulta de vendas por período](database/consultas/001_VendasPorPeriodo.sql) |
-| Todos os módulos SQL e seus arquivos | [Inventário completo](docs/INVENTARIO_SQL.md) |
+| Criação do banco, tabelas, PKs, FKs, CHECKs, índices e valores iniciais | [Estrutura inicial](banco-de-dados/estrutura/001_EstruturaInicial.sql) |
+| Ordem de criação e responsabilidade de cada tabela | [Mapa de criação SQL](documentacao/MAPA_CRIACAO_SQL.md) |
+| Tipos, nulabilidade e campos | [Dicionário de dados](documentacao/DICIONARIO.md) |
+| Relacionamentos entre entidades | [Diagrama ER](documentacao/DER.md) |
+| Venda, caixa, estoque e cancelamento | [Operações transacionais](banco-de-dados/migracoes/003_Operacoes.sql) |
+| Edição concorrente com `rowversion` | [Procedures de cadastros](banco-de-dados/migracoes/002_Cadastros.sql) |
+| Auditoria de valores anteriores e novos | [Triggers de auditoria](banco-de-dados/migracoes/005_AuditoriaCadastros.sql) |
+| Recuperação de vendas, diagnóstico, paginação e funções SQL | [Confiabilidade](banco-de-dados/migracoes/007_Confiabilidade.sql) |
+| View e agregações para o painel | [Painel e relatórios](banco-de-dados/migracoes/006_PainelRelatorios.sql) |
+| Agregações sem multiplicar itens por pagamentos | [Consulta de vendas por período](banco-de-dados/consultas/001_VendasPorPeriodo.sql) |
+| Todos os módulos SQL e seus arquivos | [Inventário completo](documentacao/INVENTARIO_SQL.md) |
 
 ## 🏗️ Arquitetura
 
@@ -75,13 +75,13 @@ A interface coleta dados e apresenta resultados. O banco valida sessão, perfil 
 - **Histórico financeiro:** descrição, preço e custo são preservados nos itens da venda. Cancelamentos criam estornos, sem apagar a operação original.
 - **Valores monetários:** `DECIMAL(12,2)` no SQL e `Currency` no VB6; pagamentos eletrônicos são separados do dinheiro físico no fechamento.
 
-As justificativas e os limites estão em [Decisões técnicas](docs/DECISOES_TECNICAS.md) e [Arquitetura](docs/ARQUITETURA.md).
+As justificativas e os limites estão em [Decisões técnicas](documentacao/DECISOES_TECNICAS.md) e [Arquitetura](documentacao/ARQUITETURA.md).
 
 ## 🔐 Acesso e credenciais
 
 As senhas usam PBKDF2-HMAC-SHA256, salt aleatório e 600 mil iterações via BCrypt do Windows. A conexão padrão usa autenticação Windows e não contém senha SQL. O primeiro administrador é criado pelo operador; não existe usuário ou senha padrão no instalador.
 
-Os perfis da aplicação não restringem administradores do Windows ou do SQL Server. A configuração local utiliza criptografia com confiança no certificado do servidor; ambientes compartilhados exigem revisão de permissões e certificados. Consulte as [decisões de segurança](docs/DECISOES_TECNICAS.md#5-acesso-e-limites-de-segurança).
+Os perfis da aplicação não restringem administradores do Windows ou do SQL Server. A configuração local utiliza criptografia com confiança no certificado do servidor; ambientes compartilhados exigem revisão de permissões e certificados. Consulte as [decisões de segurança](documentacao/DECISOES_TECNICAS.md#5-acesso-e-limites-de-segurança).
 
 ## 🚀 Instalação e execução
 
@@ -105,49 +105,48 @@ cd sistema-estoque-vendas-vb6
 ### 2. Criar uma base nova
 
 ```powershell
-.\database\Instalar-Banco.ps1 -Servidor '.\SQLEXPRESS' -BancoDestino 'SEV_DB_1.3'
+.\banco-de-dados\Instalar-Banco.ps1 -Servidor '.\SQLEXPRESS' -BancoDestino 'SEV_DB_1.3'
 ```
 
 O instalador **recusa um banco de destino existente**. Ele cria a estrutura e aplica os módulos na ordem de dependência. Não use esse comando como atualização de um banco já instalado. O roteiro SQLCMD mantém o nome legado `SEV_DB`. Para criar `SEV_DB_1.3`, use o instalador PowerShell.
 
 ### 3. Abrir o aplicativo
 
-1. Abra `src/SistemaEstoqueVendas.vbp` no VB6 e confira a referência ADO.
+1. Abra `codigo-fonte/SistemaEstoqueVendas.vbp` no VB6 e confira a referência ADO.
 2. Para mudar a conexão Windows, copie `sev.exemplo.ini` como `sev.ini` junto ao EXE ou ao VBP durante o desenvolvimento.
 3. Pressione **F5** e crie seu administrador no primeiro acesso.
 4. Cadastre os dados necessários e abra um caixa antes de registrar vendas.
 5. Para gerar o executável, use **File → Make SistemaEstoqueVendas.exe**. O aplicativo é de 32 bits.
 
-Consulte o [guia de utilização](docs/GUIA_USUARIO.md) para o fluxo operacional completo.
+Consulte o [guia de utilização](documentacao/GUIA_USUARIO.md) para o fluxo operacional completo.
 
 ## 🧪 Verificações e evidências
 
 O repositório inclui um runner de integração SQL que cria um banco exclusivo `SEV_TESTES_<GUID>`, utiliza dados fictícios e remove esse banco ao terminar, salvo quando solicitado `-ConservarBanco`.
 
 ```powershell
-.\database\testes\Executar-Testes.ps1 -Servidor '.\SQLEXPRESS'
+.\banco-de-dados\testes\Executar-Testes.ps1 -Servidor '.\SQLEXPRESS'
 ```
 
 Os cenários abrangem venda mista, troco, repetição de requisição, estoque insuficiente, pagamentos divergentes, cancelamento, fechamento, edição concorrente e autorização. O runner é executado manualmente; **não há CI hospedada configurada**.
 
-O [registro de validação](docs/VALIDACAO.md) distingue verificações já realizadas de limitações conhecidas. O ensaio da 1.3 incluiu atualização, restauração isolada e interrupção do processo no PDV.
+O [registro de validação](documentacao/VALIDACAO.md) distingue verificações já realizadas de limitações conhecidas. O ensaio da 1.3 incluiu atualização, restauração isolada e interrupção do processo no PDV.
 
 ## 📂 Organização do repositório
 
 ```text
-src/                  Formulários, módulos e projeto VB6
-database/
+codigo-fonte/                  Formulários, módulos e projeto VB6
+banco-de-dados/
   estrutura/          Criação das tabelas, constraints, índices e dados iniciais
   migracoes/          Sessões, evolução do schema e módulos SQL
-  procedures/         Referência da procedure original de serviços
   consultas/          Exemplo analítico somente leitura
   diagnostico/        Metadados e conciliação sem escrita
-recursos/             Marca e ícones da aplicação
+imagens/             Marca e ícones da aplicação
   testes/             Runner e cenários de integração
-docs/                 Arquitetura, decisões, modelo de dados e guias
+documentacao/                 Arquitetura, decisões, modelo de dados e guias
 ```
 
-As migrações são a fonte canônica dos módulos SQL. A procedure em `procedures/` é uma referência e não participa da instalação. Fontes VB6 usam **Windows-1252**; SQL e documentação usam **UTF-8**.
+As migrações são a fonte canônica dos módulos SQL. Fontes VB6 usam **Windows-1252**; SQL e documentação usam **UTF-8**.
 
 O repositório publica código e estrutura, **sem dados reais, credenciais de usuários, backups, arquivos físicos do banco ou executáveis**. Credenciais artificiais do runner existem somente como fixtures de teste.
 
@@ -162,4 +161,4 @@ O repositório publica código e estrutura, **sem dados reais, credenciais de us
 
 ## 📚 Navegação técnica
 
-[Mapa SQL](docs/MAPA_CRIACAO_SQL.md) · [Decisões](docs/DECISOES_TECNICAS.md) · [DER](docs/DER.md) · [Dicionário](docs/DICIONARIO.md) · [Inventário](docs/INVENTARIO_SQL.md) · [Roteiro de apresentação](docs/PORTFOLIO_SQL.md) · [Histórico](CHANGELOG.md)
+[Mapa SQL](documentacao/MAPA_CRIACAO_SQL.md) · [Decisões](documentacao/DECISOES_TECNICAS.md) · [DER](documentacao/DER.md) · [Dicionário](documentacao/DICIONARIO.md) · [Inventário](documentacao/INVENTARIO_SQL.md) · [Roteiro de apresentação](documentacao/PORTFOLIO_SQL.md) · [Histórico](CHANGELOG.md)

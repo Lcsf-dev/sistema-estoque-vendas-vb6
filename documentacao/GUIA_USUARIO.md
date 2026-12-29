@@ -4,7 +4,7 @@ Versão 1.3, continuação do projeto existente em Visual Basic 6, ADO e SQL Ser
 
 ## Começar
 
-1. Abra `src\SistemaEstoqueVendas.vbp` no VB6 e pressione **F5**. O ponto de entrada agora é `Sub Main`, que apresenta o login.
+1. Abra `codigo-fonte\SistemaEstoqueVendas.vbp` no VB6 e pressione **F5**. O ponto de entrada agora é `Sub Main`, que apresenta o login.
 2. No primeiro acesso, informe seu nome, um nome de usuário e uma senha de **8 a 128 caracteres**. Confirme a senha e clique em **Criar administrador**. Não existe senha padrão.
 3. Em **Configurações e backup**, informe o nome do estabelecimento e os limites de desconto dos perfis. Os limites iniciais são zero. Estoque negativo fica desabilitado.
 4. Cadastre categorias e fornecedores; depois produtos, serviços e clientes.
@@ -58,16 +58,16 @@ O limite de desconto é configurado por perfil. Cada caixa pertence ao usuário 
 
 Crie o backup em **Configurações e backup**. O caminho aparece na tela; a pasta padrão pertence ao serviço SQL Server. Guarde cópias em outro dispositivo com as permissões necessárias. Um backup somente no mesmo disco não protege contra falha do disco.
 
-Veja `docs\BACKUP_RESTAURACAO.md`. A restauração normalmente cria um banco separado para conferência. Substituir o principal exige confirmação explícita e backup preventivo.
+Veja `documentacao\BACKUP_RESTAURACAO.md`. A restauração normalmente cria um banco separado para conferência. Substituir o principal exige confirmação explícita e backup preventivo.
 
 ## Estrutura técnica
 
-- `src\`: fontes VB6, codificação Windows-1252. Preserve essa codificação ao editar.
-- `database\migracoes\`: atualizações incrementais para o banco existente. Ordem documentada em `docs\ARQUITETURA.md`.
-- `database\Restaurar-SEV.ps1`: utilitário de restauração.
+- `codigo-fonte\`: fontes VB6, codificação Windows-1252. Preserve essa codificação ao editar.
+- `banco-de-dados\migracoes\`: atualizações incrementais para o banco existente. Ordem documentada em `documentacao\ARQUITETURA.md`.
+- `banco-de-dados\Restaurar-SEV.ps1`: utilitário de restauração.
 - `bin\`: executável compilado.
-- `docs\`: arquitetura, regras, DER, dicionário e validação.
-- `bin\1.3\` contém a versão compilada. Preserve a instalação anterior antes de atualizar.
+- `documentacao\`: arquitetura, regras, DER, dicionário e validação.
+- `compilacao\` contém a versão compilada. Preserve a instalação anterior antes de atualizar.
 
 O projeto usa o driver OLE DB 19 de 32 bits (`MSOLEDBSQL19`) e a referência ADO 2.8. A conexão Windows está centralizada em `modConexao.bas`; não utiliza o login `sa` nem senha SQL no código. A validação foi feita no SQL Server 17 da instância instalada. As migrações utilizam `CREATE OR ALTER` e JSON, exigindo SQL Server 2016 SP1 ou posterior; não são compatíveis integralmente com 2014.
 

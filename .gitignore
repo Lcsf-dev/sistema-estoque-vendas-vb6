@@ -1,7 +1,14 @@
 # Dados, backups e credenciais locais
 backups/
 backup_*/
+compilacao/
 bin/
+*.bkp
+*.old
+*.orig
+*.lock
+*.local.ini
+credenciais.*
 *.bak
 *.trn
 *.mdf
@@ -34,9 +41,9 @@ bin/
 
 # Relatórios gerados e informações específicas da instalação
 Consulta_*.csv
-docs/IMPLANTACAO.md
-docs/MANIFESTO_SHA256.json
-database/testes/resultados/
+documentacao/IMPLANTACAO.md
+documentacao/MANIFESTO_SHA256.json
+banco-de-dados/testes/resultados/
 .vs/
 .idea/
 Thumbs.db

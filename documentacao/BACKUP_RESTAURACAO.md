@@ -11,7 +11,7 @@ Aguarde a conclusão. O caminho completo é exibido na tela. O serviço SQL Serv
 Abra o PowerShell na raiz do projeto no computador do banco. Execute o script da pasta do projeto:
 
 ```powershell
-.\database\Restaurar-SEV.ps1 `
+.\banco-de-dados\Restaurar-SEV.ps1 `
   -ArquivoBackup 'C:\caminho\SEV_DB_1.3_arquivo.bak'
 ```
 
@@ -26,7 +26,7 @@ Para um backup anterior à mudança de nome, informe `-OrigemEsperada` com o nom
 Feche o SEV em todos os computadores. A substituição retorna o banco ao momento do backup e remove do banco ativo as alterações posteriores. O utilitário cria antes um backup preventivo do estado atual.
 
 ```powershell
-.\database\Restaurar-SEV.ps1 `
+.\banco-de-dados\Restaurar-SEV.ps1 `
   -ArquivoBackup 'C:\caminho\SEV_DB_1.3_arquivo.bak' `
   -BancoDestino SEV_DB_1.3 `
   -SubstituirPrincipal
