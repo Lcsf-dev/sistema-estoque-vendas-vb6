@@ -19,7 +19,7 @@ Para banco novo, use `banco-de-dados\Instalar-Banco.ps1`. Para banco existente, 
 
 Na raiz do repositório, execute `./banco-de-dados/Instalar-Banco.ps1`. O padrão é `.\SQLEXPRESS` e `SEV_DB_1.3`, com autenticação Windows. O instalador recusa qualquer banco de destino já existente. Pode-se informar `-Servidor` e `-BancoDestino`. Ao usar outro nome, ajuste também a conexão do aplicativo.
 
-A estrutura inicial precede a transação das migrações. Se alguma falhar, o banco pode permanecer disponível para diagnóstico. Confira o [mapa de criação](ARQUITETURA_E_BANCO.md#mapa). O arquivo `InstalarBanco.sql` destina-se ao modo SQLCMD na raiz e usa o nome histórico `SEV_DB`. Para a instalação versionada, use o PowerShell.
+A estrutura inicial precede a transação das migrações. Se alguma falhar, o banco pode permanecer disponível para diagnóstico. Confira o [mapa de criação](ARQUITETURA_E_BANCO.md#mapa). O arquivo [001_InstalarBanco.sql](../banco-de-dados/001_InstalarBanco.sql) destina-se ao modo SQLCMD na raiz e usa o nome histórico `SEV_DB`. Para a instalação versionada, use o PowerShell.
 
 Antes de abrir o aplicativo, confira as permissões de operação e a conexão descritas nos passos 4 a 6 da atualização. Siga o [guia do usuário](GUIA_DO_USUARIO.md) para cadastrar o primeiro administrador.
 
@@ -128,7 +128,7 @@ Execute `./banco-de-dados/testes/Executar-Testes.ps1` a partir do repositório. 
 
 O script instala até a 006 e testa a atualização para a 007 com dados fictícios. Uma falha lança uma exceção e encerra com erro. A limpeza no bloco `finally` remove exclusivamente o banco criado pelo script de testes. Use `-ConservarBanco` para inspecionar o resultado no SSMS.
 
-As credenciais são fictícias. Os testes de serviço criam uma sessão e desfazem cada tentativa dentro da própria transação. A derivação de senha no VB6 é uma verificação separada.
+As credenciais são fictícias. Os testes de serviço em [001_TestarValidacoesServico.sql](../banco-de-dados/testes/001_TestarValidacoesServico.sql) criam uma sessão e desfazem cada tentativa dentro da própria transação. A derivação de senha no VB6 é uma verificação separada.
 
 ### Cobertura da versão 1.3
 

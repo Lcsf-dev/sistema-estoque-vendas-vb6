@@ -87,7 +87,7 @@ Foram preservados `modConexao.AbrirConexao`, `modServicos.InserirServico`, o for
 
 Os procedimentos, gatilhos e visões são definidos nas próprias migrações. A migração 004 é a fonte de `usp_ServicoInserir`. A ordem de execução respeita as dependências entre sessões e cadastros.
 
-Este documento relaciona os arquivos necessários para reconstruir o esquema a partir do código-fonte. Não contém exportação de registros de usuários ou de operações comerciais.
+Use três dígitos a partir de `001` em cada finalidade. Instalação SQLCMD, consultas, diagnóstico e testes têm séries independentes. A estrutura inicial (`001`) e as migrações (`002` a `007`) compartilham a série de evolução do banco. Preserve os números já publicados e siga a ordem de execução da tabela.
 
 ### Ordem de instalação
 

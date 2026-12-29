@@ -101,7 +101,7 @@ try {
     }
     $script:identificadorSessao = [Guid]$autenticacao.Tables[0].Rows[0].Token
     Verificar-Resultado ($script:identificadorSessao -ne [Guid]::Empty) 'Administrador e sessão'
-    Executar-ComandoSql (Get-Content -LiteralPath (Join-Path $PSScriptRoot '002_TestarValidacoesServico.sql') -Raw -Encoding UTF8)
+    Executar-ComandoSql (Get-Content -LiteralPath (Join-Path $PSScriptRoot '001_TestarValidacoesServico.sql') -Raw -Encoding UTF8)
     Write-Output 'OK: nome, preço e duração inválidos rejeitados com sessão autenticada'
     $null = Executar-Procedimento 'usp_CategoriasSalvar' @{
         ID = 0
