@@ -29,21 +29,25 @@ Private Function Opcao(ByVal chave As String, ByVal padrao As String) As String
     Opcao = valor
 End Function
 
-Public Function ContextoBanco() As String
+Private Sub CarregarConfiguracaoBanco()
     If Len(mServidor) = 0 Then
         mBanco = Opcao("Nome", "SEV_DB_1.3")
         mServidor = Opcao("Servidor", ".") & "\" & Opcao("Instancia", "SQLEXPRESS")
     End If
+End Sub
+
+Public Function ContextoBanco() As String
+    CarregarConfiguracaoBanco
     ContextoBanco = LCase$(mServidor & "|" & mBanco)
 End Function
 
 Public Function AbrirConexao() As ADODB.Connection
-    Dim conexao As ADODB.Connection, inicio As Double, numero As Long, contexto As String
+    Dim conexao As ADODB.Connection, inicio As Double, numero As Long
 
     On Error GoTo Falha
 
     inicio = Timer
-    contexto = ContextoBanco()
+    CarregarConfiguracaoBanco
     Set conexao = New ADODB.Connection
     conexao.ConnectionTimeout = 15
     conexao.CommandTimeout = 30
