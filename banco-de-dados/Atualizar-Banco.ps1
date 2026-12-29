@@ -1,41 +1,48 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
-    [string]$Servidor='.\SQLEXPRESS',
+    [string]$Servidor = '.\SQLEXPRESS',
     [Parameter(Mandatory)][ValidatePattern('^(?:[A-Za-z][A-Za-z0-9_]{0,63}|SEV_DB_1\.3)$')][string]$BancoDestino,
     [Parameter(Mandatory)][string]$PastaBackup,
     [hashtable]$Resultado
 )
-$ErrorActionPreference='Stop'
-if ($BancoDestino -in 'master','tempdb','msdb','model') { throw 'Banco de sistema recusado.' }
-$config=New-Object System.Data.SqlClient.SqlConnectionStringBuilder
-$config['Data Source']=$Servidor
-$config['Initial Catalog']=$BancoDestino
-$config['Integrated Security']=$true
-$config['Encrypt']=$true
-$config['TrustServerCertificate']=$Servidor -in '.\SQLEXPRESS','localhost\SQLEXPRESS'
-$cn=New-Object System.Data.SqlClient.SqlConnection $config.ConnectionString
-$tx=$null
-function Executar-Lote([string]$Sql) {
-    $cmd=$cn.CreateCommand()
-    $cmd.CommandText=$Sql
-    $cmd.CommandTimeout=600
-    $cmd.Transaction=$tx
-    if ($Sql.Contains('DISK=@Arquivo')) {
-        [void]$cmd.Parameters.AddWithValue('@Arquivo',$arquivo)
-    }
-    $cmd.ExecuteScalar()
+
+$ErrorActionPreference = 'Stop'
+if ($BancoDestino -in 'master', 'tempdb', 'msdb', 'model') {
+    throw 'Banco de sistema recusado.'
 }
+$configuracao = New-Object System.Data.SqlClient.SqlConnectionStringBuilder
+$configuracao['Data Source'] = $Servidor
+$configuracao['Initial Catalog'] = $BancoDestino
+$configuracao['Integrated Security'] = $true
+$configuracao['Encrypt'] = $true
+$configuracao['TrustServerCertificate'] = $Servidor -in '.\SQLEXPRESS', 'localhost\SQLEXPRESS'
+$conexaoBanco = New-Object System.Data.SqlClient.SqlConnection $configuracao.ConnectionString
+$transacao = $null
+
+function Executar-Lote([string]$Sql) {
+    $comandoSql = $conexaoBanco.CreateCommand()
+    $comandoSql.CommandText = $Sql
+    $comandoSql.CommandTimeout = 600
+    $comandoSql.Transaction = $transacao
+    if ($Sql.Contains('DISK=@Arquivo')) {
+        [void]$comandoSql.Parameters.AddWithValue('@Arquivo', $arquivo)
+    }
+    $comandoSql.ExecuteScalar()
+}
+
 try {
-    $cn.Open()
-    $estado=Executar-Lote "SELECT COALESCE(OBJECT_ID('dbo.HistoricoMigracoes'),0)"
+    $conexaoBanco.Open()
+    $estado = Executar-Lote "SELECT COALESCE(OBJECT_ID('dbo.HistoricoMigracoes'),0)"
     if ($estado -ne 0) {
-        $versao=Executar-Lote 'SELECT MAX(Ordem) FROM dbo.HistoricoMigracoes'
-        if ($versao -ne 7) { throw 'Versao desconhecida. Atualizacao interrompida.' }
-        Write-Output 'Versao 007 ja instalada.'
+        $versao = Executar-Lote 'SELECT MAX(Ordem) FROM dbo.HistoricoMigracoes'
+        if ($versao -ne 7) {
+            throw 'Versão desconhecida. Atualização interrompida.'
+        }
+        Write-Output 'Versão 007 já instalada.'
         return
     }
     # Recusa uma base parcial antes de iniciar o backup ou alterar objetos.
-    $null=Executar-Lote @"
+    $null = Executar-Lote @"
 IF OBJECT_ID('dbo.usp_PainelResumo','P') IS NULL
     OR OBJECT_ID('dbo.usp_RelatorioItens','P') IS NULL
     OR OBJECT_ID('dbo.usp_ServicoInserir','P') IS NULL
@@ -48,20 +55,29 @@ IF OBJECT_ID('dbo.usp_PainelResumo','P') IS NULL
          'trg_Produtos_Auditoria','trg_Servicos_Auditoria'))<>5
     THROW 50700,'Base 1.2 incompleta',1;
 "@
-    $arquivo=$PastaBackup.TrimEnd('\')+'\'+$BancoDestino+'_'+[Guid]::NewGuid().ToString('N')+'.bak'
-    $null=Executar-Lote "BACKUP DATABASE [$BancoDestino] TO DISK=@Arquivo WITH COPY_ONLY,CHECKSUM"
-    $null=Executar-Lote 'RESTORE VERIFYONLY FROM DISK=@Arquivo WITH CHECKSUM'
-    if ($null -ne $Resultado) { $Resultado.Arquivo=$arquivo }
-    Write-Output "Backup verificado no servidor em $arquivo"
-    $tx=$cn.BeginTransaction()
-    $sql=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'migracoes\007_Confiabilidade.sql') -Raw -Encoding UTF8
-    foreach ($lote in [regex]::Split($sql,'(?im)^\s*GO\s*\r?$')) {
-        if ($lote.Trim()) { $null=Executar-Lote $lote }
+    $arquivo = $PastaBackup.TrimEnd('\')+'\'+$BancoDestino+'_'+[Guid]::NewGuid().ToString('N')+'.bak'
+    $null = Executar-Lote "BACKUP DATABASE [$BancoDestino] TO DISK=@Arquivo WITH COPY_ONLY,CHECKSUM"
+    $null = Executar-Lote 'RESTORE VERIFYONLY FROM DISK=@Arquivo WITH CHECKSUM'
+    if ($null -ne $Resultado) {
+        $Resultado.Arquivo = $arquivo
     }
-    $null=Executar-Lote "INSERT dbo.Auditoria(Acao,Detalhes) VALUES(N'Backup criado e verificado',N'Atualização 007 antes da migração')"
-    $tx.Commit()
-    Write-Output 'Atualizacao 007 concluida.'
+    Write-Output "Backup verificado no servidor em $arquivo"
+    # A estrutura e o registro da versão precisam ser confirmados juntos.
+    $transacao = $conexaoBanco.BeginTransaction()
+    $sql = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'migracoes\007_Confiabilidade.sql') -Raw -Encoding UTF8
+    foreach ($lote in [regex]::Split($sql, '(?im)^\s*GO\s*\r?$')) {
+        if ($lote.Trim()) {
+            $null = Executar-Lote $lote
+        }
+    }
+    $null = Executar-Lote "INSERT dbo.Auditoria(Acao,Detalhes) VALUES(N'Backup criado e verificado',N'Atualização 007 antes da migração')"
+    $transacao.Commit()
+    Write-Output 'Atualização 007 concluída.'
 } catch {
-    if ($tx -and $tx.Connection) { $tx.Rollback() }
+    if ($transacao -and $transacao.Connection) {
+        $transacao.Rollback()
+    }
     throw
-} finally { $cn.Dispose() }
+} finally {
+    $conexaoBanco.Dispose()
+}
