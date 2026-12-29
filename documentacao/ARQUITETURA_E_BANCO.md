@@ -5,6 +5,8 @@
 ```mermaid
 flowchart LR
     UI[Formulários VB6] --> Visual[modInterface: tema e posicionamento]
+    UI --> Controles[modControles: listas e estado da edição]
+    Controles --> Dados
     UI --> Dados[modDados e modServicos: ADO]
     UI --> Acesso[modSeguranca: credenciais e sessão]
     Dados --> Conexao[modConexao: autenticação Windows]
@@ -17,8 +19,8 @@ A interface coleta dados e apresenta resultados. O banco valida sessão, perfil 
 
 ## Camadas
 
-1. Formulários VB6 coletam e validam entradas, chamam os módulos e exibem resultados.
-2. `modDados.Consultar` executa procedures com parâmetros ADO e devolve recordsets desconectados. O módulo ajusta GUIDs e o tamanho de NVARCHAR(MAX) para o driver OLE DB 19.
+1. Formulários VB6 coletam e validam entradas, chamam os módulos e exibem resultados. [modControles](../codigo-fonte/modulos/modControles.bas) guarda a lógica comum das listas e da detecção de alterações. Quando o usuário recusa o descarte, `RestaurarSelecao` reposiciona a lista pelo código do registro e bloqueia o evento `Click` durante a troca.
+2. `modDados.Consultar` executa procedures com parâmetros ADO e devolve recordsets desconectados. O módulo ajusta GUIDs e o tamanho de NVARCHAR(MAX) para o driver OLE DB 19. A inclusão de serviço usa [modServicos](../codigo-fonte/modulos/modServicos.bas) para definir precisão e escala do preço e ler o parâmetro de saída `@ServicoID`. O backup também usa comando próprio, com tempo limite de 600 segundos e caminho de saída em `@ArquivoBackup`.
 3. `modSeguranca` deriva senhas com PBKDF2-HMAC-SHA256, 600 mil iterações, salt aleatório de 16 bytes e saída de 32 bytes. Utiliza a API BCrypt do Windows. A entrada da senha é UTF-16LE. O formato salvo é `saltHex:hashHex`.
 4. SQL Server valida sessão/perfil, regras de negócio, constraints e transações. O preço enviado pela tela não determina o valor gravado: a procedure obtém o preço atual do cadastro.
 

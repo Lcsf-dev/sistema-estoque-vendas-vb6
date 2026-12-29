@@ -140,20 +140,22 @@ O script de testes reserva a opção `-BaseTeste12` para bancos `SEV_TESTES_<GUI
 
 `-EnsaiarAtualizacao` usa a pasta de backup da instância, testa a reexecução e restaura a cópia em `SEV_RESTAURACAO_<GUID>`. Essa cópia é removida após o teste. O arquivo de backup de teste fica no servidor para limpeza controlada. `-MedirConsultas` habilita Query Store exclusivamente na base descartável e resume as instruções de painel e paginação. A coleta opcional usa STRING_AGG e requer SQL Server 2017 ou mais recente.
 
+O relatório por período usa a data do servidor. A suíte confere duas vendas finalizadas no total de R$ 50,00, incluindo uma com pagamento dividido. Após o cancelamento, só deve restar o serviço de R$ 15,00. Se o ensaio atravessar a meia-noite do servidor, confira as datas antes de interpretar uma divergência. A verificação da auditoria exige os dois nomes na alteração da mesma categoria.
+
 <a id="resultados"></a>
 
 ## Resultados de 29/12/2026
 
 | Verificação | Evidência da revisão |
 |---|---|
-| Fontes | 13 formulários e 5 módulos referenciados. Os 13 arquivos FRX conferem com a versão anterior à organização. |
-| VB6 | A IDE abriu o projeto em modo de design. O compilador retornou código 0 e gerou o executável 1.3. |
-| Instalação nova | Banco temporário até 007, sem usuários. Cópia do executável, destino do atalho e tela **Criar administrador** verificados em instalação temporária. |
+| Fontes | 13 formulários e 6 módulos referenciados. Os 13 arquivos FRX conferem com a versão anterior à organização. |
+| VB6 | O compilador gerou o executável 1.3 com código 0. Um ensaio temporário no VB6 comparou 19 entradas de preço com a versão anterior e verificou a seleção de dois registros, um código ausente e uma lista vazia. |
+| Instalação nova | O instalador preparou uma base vazia até 007. O executável criou o administrador fictício, abriu o painel e registrou uma sessão nessa base. |
 | Atualização | Base 006 com dados fictícios, backup verificado, aplicação e reexecução de 007, restauração independente com verificação de integridade e saldo preservado. |
 | Operações | Venda mista de R$ 35, troco de R$ 30 no cenário de pagamento dividido, serviço sem baixa, estoque insuficiente, cancelamento, estorno, fechamento, autorização, auditoria e paginação passaram. |
 | Concorrência e diagnóstico | A reconciliação aguardou a transação e recuperou a venda. A repetição não duplicou a venda. As consultas de estrutura, vendas e conciliação executaram na base temporária. |
 
-A execução final com `-EnsaiarAtualizacao -MedirConsultas` terminou com a mensagem `INTEGRAÇÃO SQL CONCLUÍDA`. As bases temporárias foram removidas. A coleta do Query Store serve como amostra local. Os testes abaixo descrevem ensaios anteriores. Nesta revisão, a verificação visual se limitou à tela de acesso.
+A suíte passou em 45 verificações no modo padrão e em 47 no ensaio completo. Os dois modos compartilham cenários. A execução final com `-EnsaiarAtualizacao -MedirConsultas` terminou com a mensagem `INTEGRAÇÃO SQL CONCLUÍDA`. As bases temporárias foram removidas. A coleta do Query Store serve como amostra local. Os testes abaixo descrevem ensaios anteriores. Nesta revisão, o ensaio do aplicativo cobriu o primeiro acesso e a abertura do painel. A inspeção visual completa das 13 telas pertence à etapa anterior.
 
 ## Evidências anteriores da versão 1.3
 
