@@ -19,7 +19,7 @@ Para banco novo, use `banco-de-dados\Instalar-Banco.ps1`. Para banco existente, 
 
 Na raiz do repositório, execute `./banco-de-dados/Instalar-Banco.ps1`. O padrão é `.\SQLEXPRESS` e `SEV_DB_1.3`, com autenticação Windows. O instalador recusa qualquer banco de destino já existente. Pode-se informar `-Servidor` e `-BancoDestino`. Ao usar outro nome, ajuste também a conexão do aplicativo.
 
-A estrutura inicial precede a transação das migrações. Se alguma falhar, o banco pode permanecer disponível para diagnóstico. Confira o [mapa de criação](ARQUITETURA_E_BANCO.md#mapa). O arquivo [001_InstalarBanco.sql](../banco-de-dados/001_InstalarBanco.sql) destina-se ao modo SQLCMD na raiz e usa o nome histórico `SEV_DB`. Para a instalação versionada, use o PowerShell.
+O instalador PowerShell executa [001_EstruturaInicial.sql](../banco-de-dados/migracoes/001_EstruturaInicial.sql) antes de abrir a transação para as demais migrações. Se alguma falhar, o banco pode permanecer disponível para diagnóstico. Confira o [mapa de criação](ARQUITETURA_E_BANCO.md#mapa). O arquivo [InstalarBanco.sql](../banco-de-dados/InstalarBanco.sql) destina-se ao modo SQLCMD na raiz e usa o nome histórico `SEV_DB`. Para a instalação versionada, use o PowerShell.
 
 Antes de abrir o aplicativo, confira as permissões de operação e a conexão descritas nos passos 4 a 6 da atualização. Siga o [guia do usuário](GUIA_DO_USUARIO.md) para cadastrar o primeiro administrador.
 

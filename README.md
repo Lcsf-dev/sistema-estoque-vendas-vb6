@@ -31,7 +31,7 @@ O SEV registra pagamentos informados pelo operador. Emissão fiscal, processamen
 
 ```text
 codigo-fonte/           SistemaEstoqueVendas.vbp, formularios/ e modulos/
-banco-de-dados/         estrutura/, migracoes/, consultas/, diagnostico/ e testes/
+banco-de-dados/         migracoes/, consultas/, diagnostico/ e testes/
 imagens/                identidade-visual/ e capturas-de-tela/
 documentacao/           Arquitetura, operação e manutenção
 compilacao/             Executável e sev.ini locais, ignorados pelo Git

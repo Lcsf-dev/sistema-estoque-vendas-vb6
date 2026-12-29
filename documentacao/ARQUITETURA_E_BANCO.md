@@ -87,13 +87,13 @@ Foram preservados `modConexao.AbrirConexao`, `modServicos.InserirServico`, o for
 
 Os procedimentos, gatilhos e visões são definidos nas próprias migrações. A migração 004 é a fonte de `usp_ServicoInserir`. A ordem de execução respeita as dependências entre sessões e cadastros.
 
-Use três dígitos a partir de `001` em cada finalidade. Instalação SQLCMD, consultas, diagnóstico e testes têm séries independentes. A estrutura inicial (`001`) e as migrações (`002` a `007`) compartilham a série de evolução do banco. Preserve os números já publicados e siga a ordem de execução da tabela.
+A pasta `migracoes/` reúne a estrutura inicial (`001`) e as alterações `002` a `007`. Preserve os números publicados e siga a ordem da tabela. O [instalador SQLCMD](../banco-de-dados/InstalarBanco.sql) apenas chama esses arquivos. Consultas, diagnóstico e testes têm séries independentes de três dígitos, iniciadas em `001`.
 
 ### Ordem de instalação
 
 | Ordem | Arquivo | Responsabilidade |
 |---|---|---|
-| 1 | [001_EstruturaInicial.sql](../banco-de-dados/estrutura/001_EstruturaInicial.sql) | CREATE DATABASE, 16 tabelas iniciais, chaves, constraints, índices e registros de configuração |
+| 1 | [001_EstruturaInicial.sql](../banco-de-dados/migracoes/001_EstruturaInicial.sql) | CREATE DATABASE, 16 tabelas iniciais, chaves, constraints, índices e registros de configuração |
 | 2 | [003_Operacoes.sql](../banco-de-dados/migracoes/003_Operacoes.sql) | Tabela de sessões e procedures de autenticação, estoque, caixa e venda |
 | 3 | [002_Cadastros.sql](../banco-de-dados/migracoes/002_Cadastros.sql) | Evolução de cadastros, rowversion e procedures de manutenção |
 | 4 | [004_IntegrarServicoExistente.sql](../banco-de-dados/migracoes/004_IntegrarServicoExistente.sql) | Procedure de serviço compatível com a sessão autenticada |

@@ -49,7 +49,7 @@ try {
     if ($BaseTeste12 -and $BancoDestino -notmatch '^SEV_TESTES_[a-f0-9]{32}$') {
         throw 'Base exclusiva para testes.'
     }
-    Executar-ArquivoSql 'estrutura\001_EstruturaInicial.sql'
+    Executar-ArquivoSql 'migracoes\001_EstruturaInicial.sql'
     $conexao.ChangeDatabase($BancoDestino)
     $script:transacao = $conexao.BeginTransaction()
     # Operações cria as sessões usadas pelos cadastros. A ordem é intencional.
