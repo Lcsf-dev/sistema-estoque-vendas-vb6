@@ -4,6 +4,7 @@ SET NOCOUNT ON;
 IF DB_NAME() NOT LIKE N'SEV_TESTES[_]%' THROW 51080, N'Execute pelo Executar-Testes.ps1 em um banco SEV_TESTES_*.', 1;
 DECLARE @UsuarioID INT = (SELECT UsuarioID FROM dbo.Usuarios WHERE Usuario = N'admin_teste');
 IF @UsuarioID IS NULL THROW 51081, N'Usuário fictício não foi preparado pelo Executar-Testes.ps1.', 1;
+-- Cada caso viola uma única regra para identificar pelo número do erro qual validação atuou.
 DECLARE @Casos TABLE(
     CasoID INT, NomeTeste NVARCHAR(100), Nome NVARCHAR(150), Preco DECIMAL(12, 2), Duracao INT, ErroEsperado INT
 );
@@ -18,6 +19,8 @@ BEGIN
     SET @Obtido = 0;
     SET @Token = NEWID();
     BEGIN TRY
+        -- A sessão válida permite chegar à regra de negócio. A reversão descarta a sessão
+        -- e qualquer serviço que a rotina tenha aceitado por engano.
         BEGIN TRANSACTION;
         INSERT dbo.SessoesAplicacao(Token, UsuarioID, ExpiraEm) VALUES(@Token, @UsuarioID, DATEADD(MINUTE, 5, SYSDATETIME()));
         EXEC dbo.usp_ServicoInserir @Nome = @Nome, @Descricao = NULL, @Preco = @Preco, @DuracaoEstimadaMinutos = @Duracao, @ServicoID = @ServicoID OUTPUT, @Token = @Token;
@@ -27,6 +30,7 @@ BEGIN
         SET @Obtido = ERROR_NUMBER();
         IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
     END CATCH;
+    -- Zero indica aceitação indevida. Uma recusa por outro motivo também reprova o caso.
     IF @Obtido <> @Esperado THROW 51082, N'Validação de serviço retornou resultado diferente do esperado.', 1;
     PRINT N'PASSOU: '+@NomeTeste;
     SET @Caso += 1;

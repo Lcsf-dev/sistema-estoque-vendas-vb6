@@ -1,6 +1,7 @@
 -- Executar após 006, dentro da transação do instalador ou atualizador.
 IF OBJECT_ID('dbo.usp_PainelResumo') IS NULL OR OBJECT_ID('dbo.usp_RelatorioItens') IS NULL
     THROW 50700,N'Base 1.2 incompleta.',1;
+-- O atualizador consulta a maior ordem registrada. ScriptSQL identifica a migração pelo número.
 CREATE TABLE dbo.HistoricoMigracoes (
     Ordem INT PRIMARY KEY, ScriptSQL VARCHAR(80) UNIQUE NOT NULL,
     RegistradoEm DATETIME2 NOT NULL DEFAULT SYSDATETIME()
@@ -9,11 +10,14 @@ CREATE TABLE dbo.HistoricoMigracoes (
 INSERT dbo.HistoricoMigracoes(Ordem,ScriptSQL) VALUES
     (1,'001'),(2,'003'),(3,'002'),(4,'004'),(5,'005'),(6,'006');
 ALTER TABLE dbo.Vendas ADD ResumoOperacao BINARY(32) NULL;
+-- Uma chave conciliada sem venda fica reservada para impedir que um envio tardio efetive a operação.
 CREATE TABLE dbo.ChavesEncerradas (
     Chave UNIQUEIDENTIFIER PRIMARY KEY, UsuarioID INT NOT NULL REFERENCES dbo.Usuarios(UsuarioID),
     EncerradaEm DATETIME2 NOT NULL DEFAULT SYSDATETIME()
 );
 GO
+-- A chave representa uma tentativa do PDV. A transação protege a decisão entre recuperar a venda
+-- já confirmada e gerar uma nova com todos os seus lançamentos.
 CREATE OR ALTER PROCEDURE dbo.usp_FinalizarVenda @Token UNIQUEIDENTIFIER,@CaixaID INT,@ClienteID INT=NULL,@Desconto DECIMAL(12,2)=0,@Chave UNIQUEIDENTIFIER,@Itens NVARCHAR(MAX),@Pagamentos NVARCHAR(MAX)
 AS
 BEGIN
@@ -40,10 +44,12 @@ BEGIN
  IF EXISTS (SELECT 1 FROM dbo.ChavesEncerradas WHERE Chave=@Chave)
      THROW 50702,N'Tentativa encerrada. Consulte o histórico.',1;
  SELECT @VendaID=VendaID FROM dbo.Vendas WHERE ChaveOperacao=@Chave;
+ -- Só o mesmo operador com o mesmo conteúdo pode recuperar o resultado sem repetir os lançamentos.
  IF @VendaID IS NOT NULL AND NOT EXISTS (
      SELECT 1 FROM dbo.Vendas WHERE VendaID=@VendaID AND UsuarioID=@U AND ResumoOperacao=@Resumo)
      THROW 50701,N'Operação incompatível. Confira o histórico.',1;
  IF @VendaID IS NOT NULL BEGIN COMMIT; SELECT @VendaID AS VendaID,NumeroVenda,TotalVenda FROM dbo.Vendas WHERE VendaID=@VendaID; RETURN; END;
+ -- O bloqueio mantém o caixa aberto durante a validação e os lançamentos da venda.
  SELECT @Operador=UsuarioAberturaID FROM dbo.Caixas WITH(UPDLOCK,HOLDLOCK) WHERE CaixaID=@CaixaID AND Status='ABERTO';
  IF @Operador IS NULL THROW 50504,N'Abra o caixa antes de vender.',1;
  IF @Operador<>@U EXEC dbo.usp_ValidarSessao @Token,'CADASTRO',@U OUTPUT;
@@ -61,6 +67,7 @@ BEGIN
   FETCH NEXT FROM produtos INTO @Produto,@Necessario;
  END;
  CLOSE produtos; DEALLOCATE produtos;
+ -- Os valores comerciais vêm do cadastro no servidor para evitar preços manipulados no PDV.
  UPDATE i SET Descricao=p.Nome,Preco=p.PrecoVenda,Custo=p.PrecoCusto FROM @I i JOIN dbo.Produtos p ON p.ProdutoID=i.ID WHERE i.Tipo='P';
  UPDATE i SET Descricao=s.Nome,Preco=s.Preco FROM @I i JOIN dbo.Servicos s WITH(HOLDLOCK) ON s.ServicoID=i.ID AND s.Ativo=1 WHERE i.Tipo='S';
  IF EXISTS(SELECT 1 FROM @I WHERE Preco IS NULL) THROW 50508,N'Serviço inativo ou inexistente.',1;
@@ -76,6 +83,7 @@ BEGIN
  INSERT dbo.ItensVenda(VendaID,TipoItem,ProdutoID,ServicoID,DescricaoItem,Quantidade,PrecoUnitario,CustoUnitario)
  SELECT @VendaID,Tipo,CASE WHEN Tipo='P' THEN ID END,CASE WHEN Tipo='S' THEN ID END,Descricao,Qtd,Preco,Custo FROM @I;
  INSERT dbo.PagamentosVenda(VendaID,FormaPagamento,Valor,ValorRecebido) SELECT @VendaID,Forma,Valor,Recebido FROM @P;
+ -- A baixa considera a quantidade total por produto, mesmo que ele apareça em várias linhas.
  UPDATE p SET EstoqueAtual=p.EstoqueAtual-i.Qtd FROM dbo.Produtos p JOIN(SELECT ID,SUM(Qtd) Qtd FROM @I WHERE Tipo='P' GROUP BY ID)i ON i.ID=p.ProdutoID;
  INSERT dbo.MovimentacoesEstoque(ProdutoID,VendaID,UsuarioID,TipoMovimento,Quantidade,Motivo) SELECT ID,@VendaID,@U,'S',SUM(Qtd),N'Venda' FROM @I WHERE Tipo='P' GROUP BY ID;
  INSERT dbo.MovimentosCaixa(CaixaID,VendaID,UsuarioID,TipoMovimento,FormaPagamento,Valor,Descricao) SELECT @CaixaID,@VendaID,@U,'VENDA',Forma,SUM(Valor),N'Finalização da venda' FROM @P GROUP BY Forma;
@@ -86,6 +94,8 @@ BEGIN
  END TRY BEGIN CATCH IF XACT_STATE()<>0 ROLLBACK; THROW; END CATCH;
 END;
 GO
+-- Usa o mesmo bloqueio da finalização para resolver uma resposta perdida sem reenviar a cobrança.
+-- Se a operação ainda estiver em curso, a decisão aguarda a liberação da chave ou falha por tempo limite.
 CREATE OR ALTER PROCEDURE dbo.usp_ReconciliarVenda @Token UNIQUEIDENTIFIER, @Chave UNIQUEIDENTIFIER
 AS
 BEGIN
@@ -109,6 +119,7 @@ BEGIN
     SELECT @Numero AS NumeroVenda,COALESCE(@Estado,'SEM REGISTRO') AS Situacao;
 END;
 GO
+-- A data do último backup vem da auditoria. A consulta não verifica se o arquivo ainda existe.
 CREATE OR ALTER PROCEDURE dbo.usp_Diagnostico @Token UNIQUEIDENTIFIER
 AS
 BEGIN
@@ -120,6 +131,7 @@ BEGIN
     FROM dbo.HistoricoMigracoes;
 END;
 GO
+-- A série parte dos sete dias do calendário para manter no gráfico os dias sem vendas.
 CREATE OR ALTER PROCEDURE dbo.usp_PainelDias @Token UNIQUEIDENTIFIER
 AS
 BEGIN
@@ -133,6 +145,7 @@ BEGIN
     GROUP BY n ORDER BY n DESC;
 END;
 GO
+-- O dinheiro esperado inclui o saldo inicial. Cada total eletrônico desconta os respectivos estornos.
 CREATE OR ALTER PROCEDURE dbo.usp_CaixaResumo @Token UNIQUEIDENTIFIER,@CaixaID INT
 AS BEGIN SET NOCOUNT ON; DECLARE @U INT; EXEC dbo.usp_ValidarSessao @Token,'LEITURA',@U OUTPUT;
  SELECT c.CaixaID,c.Status,c.SaldoInicial,c.SaldoInicial+COALESCE(SUM(CASE WHEN m.FormaPagamento='DINHEIRO' THEN CASE WHEN m.TipoMovimento IN('VENDA','SUPRIMENTO') THEN m.Valor ELSE -m.Valor END ELSE 0 END),0) AS DinheiroEsperado,
@@ -148,6 +161,8 @@ AS BEGIN SET NOCOUNT ON; DECLARE @U INT; EXEC dbo.usp_ValidarSessao @Token,'LEIT
     ELSE 0 END),0) AS CreditoLiquido
  FROM dbo.Caixas c LEFT JOIN dbo.MovimentosCaixa m ON m.CaixaID=c.CaixaID WHERE c.CaixaID=@CaixaID GROUP BY c.CaixaID,c.Status,c.SaldoInicial; END;
 GO
+-- As consultas de detalhe usam o identificador como critério de ordenação para paginar o histórico.
+-- Os resumos consideram o período inteiro.
 CREATE OR ALTER PROCEDURE dbo.usp_ConsultaOperacional @Token UNIQUEIDENTIFIER,@Tipo VARCHAR(30),@Inicio DATE,@Fim DATE,@ID INT=0,
     @Pagina INT=1, @Linhas INT=NULL
 AS
@@ -176,6 +191,7 @@ BEGIN
  ELSE THROW 50601,N'Consulta desconhecida.',1;
 END;
 GO
+-- A aplicação recebe permissão para executar as rotinas previstas, sem concessão direta sobre as tabelas.
 CREATE ROLE sev_operacao;
 CREATE ROLE sev_backup;
 GRANT EXECUTE ON dbo.usp_AbrirCaixa TO sev_operacao;
@@ -224,7 +240,9 @@ GRANT EXECUTE ON dbo.usp_ServicosSituacao TO sev_operacao;
 GRANT EXECUTE ON dbo.usp_TerminaisListar TO sev_operacao;
 GRANT EXECUTE ON dbo.usp_UsuariosListar TO sev_operacao;
 GRANT EXECUTE ON dbo.usp_UsuariosSalvar TO sev_operacao;
+-- A execução de backups exige uma concessão separada das operações de balcão.
 GRANT EXECUTE ON dbo.usp_BackupCriar TO sev_backup;
 GO
+-- O registro final participa da transação do instalador ou atualizador.
 INSERT dbo.HistoricoMigracoes(Ordem,ScriptSQL) VALUES(7,'007');
 GO

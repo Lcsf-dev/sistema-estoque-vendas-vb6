@@ -7,6 +7,7 @@ IF COL_LENGTH('dbo.Vendas','ChaveOperacao') IS NULL ALTER TABLE dbo.Vendas ADD C
 GO
 IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE name='UX_Vendas_ChaveOperacao' AND object_id=OBJECT_ID('dbo.Vendas')) CREATE UNIQUE INDEX UX_Vendas_ChaveOperacao ON dbo.Vendas(ChaveOperacao) WHERE ChaveOperacao IS NOT NULL;
 GO
+-- A sessão identifica o operador e o perfil vigente. Cada operação exige sua própria permissão.
 CREATE OR ALTER PROCEDURE dbo.usp_ValidarSessao @Token UNIQUEIDENTIFIER,@Modo VARCHAR(20)='LEITURA',@UsuarioID INT OUTPUT
 AS
 BEGIN
@@ -18,6 +19,7 @@ BEGIN
  WHERE s.Token=@Token AND s.ExpiraEm>SYSDATETIME() AND u.Ativo=1 AND p.Ativo=1;
  IF @UsuarioID IS NULL THROW 50200,N'Sessão inválida ou expirada. Entre novamente.',1;
  DECLARE @Contexto VARBINARY(128)=CONVERT(BINARY(4),@UsuarioID);
+ -- Os gatilhos da 005 leem os quatro primeiros bytes para atribuir a alteração ao operador.
  SET CONTEXT_INFO @Contexto;
  IF @Modo='ADMIN' AND @Perfil<>N'Administrador' THROW 50201,N'Operação exclusiva do administrador.',1;
  IF @Modo='CADASTRO' AND @Perfil NOT IN(N'Administrador',N'Gerente') THROW 50201,N'Seu perfil não pode alterar cadastros.',1;
@@ -25,6 +27,7 @@ BEGIN
  IF @Modo='CANCELAR' AND @Cancela=0 THROW 50201,N'Seu perfil não pode cancelar vendas.',1;
 END;
 GO
+-- A ausência de usuários indica que o sistema precisa cadastrar o primeiro administrador.
 CREATE OR ALTER PROCEDURE dbo.usp_LoginPreparar @Usuario NVARCHAR(50)
 AS
 BEGIN
@@ -32,6 +35,7 @@ BEGIN
  SELECT CASE WHEN EXISTS(SELECT 1 FROM dbo.Usuarios) THEN 0 ELSE 1 END AS PrimeiroAcesso;
 END;
 GO
+-- Para uma conta ausente ou inativa, o valor aleatório mantém o formato da resposta de login.
 CREATE OR ALTER PROCEDURE dbo.usp_LoginSalt @Usuario NVARCHAR(50)
 AS
 BEGIN
@@ -40,6 +44,7 @@ BEGIN
  UNION ALL SELECT CONVERT(VARCHAR(32),CRYPT_GEN_RANDOM(16),2) WHERE NOT EXISTS(SELECT 1 FROM dbo.Usuarios WHERE Usuario=@Usuario AND Ativo=1);
 END;
 GO
+-- A verificação e a criação ocorrem sob bloqueio na mesma transação para impedir duas inicializações.
 CREATE OR ALTER PROCEDURE dbo.usp_PrimeiroAdministrador @Nome NVARCHAR(100),@Usuario NVARCHAR(50),@Credencial VARCHAR(512)
 AS
 BEGIN
@@ -57,6 +62,7 @@ BEGIN
  END TRY BEGIN CATCH IF XACT_STATE()<>0 ROLLBACK; THROW; END CATCH;
 END;
 GO
+-- Uma prova válida abre uma sessão de 12 horas. Falhas consecutivas podem bloquear o acesso.
 CREATE OR ALTER PROCEDURE dbo.usp_AutenticarUsuario @Usuario NVARCHAR(50),@Prova VARCHAR(64)
 AS
 BEGIN
@@ -71,6 +77,7 @@ BEGIN
   IF @ID IS NOT NULL UPDATE dbo.Usuarios SET TentativasLogin=TentativasLogin+1,BloqueadoAte=CASE WHEN TentativasLogin+1>=5 THEN DATEADD(MINUTE,5,SYSDATETIME()) ELSE BloqueadoAte END WHERE UsuarioID=@ID;
   INSERT dbo.Auditoria(UsuarioID,Acao) VALUES(@ID,N'Falha de autenticação');
   COMMIT;
+  -- A falha já foi confirmada na transação para que a recusa não desfaça o contador de tentativas.
   THROW 50204,N'Usuário ou senha inválidos, ou acesso temporariamente bloqueado.',1;
  END;
  UPDATE dbo.Usuarios SET TentativasLogin=0,BloqueadoAte=NULL WHERE UsuarioID=@ID;
@@ -81,16 +88,20 @@ BEGIN
  SELECT CONVERT(VARCHAR(36),@Token) AS Token,@ID AS UsuarioID,@Perfil AS Perfil;
 END;
 GO
+-- Invalidar o token no servidor impede sua reutilização depois da saída.
 CREATE OR ALTER PROCEDURE dbo.usp_Sair @Token UNIQUEIDENTIFIER
 AS BEGIN SET NOCOUNT ON; DELETE dbo.SessoesAplicacao WHERE Token=@Token; SELECT 1 AS OK; END;
 GO
+-- A listagem administrativa expõe dados de gestão sem devolver as credenciais.
 CREATE OR ALTER PROCEDURE dbo.usp_UsuariosListar @Token UNIQUEIDENTIFIER
 AS BEGIN SET NOCOUNT ON; DECLARE @U INT; EXEC dbo.usp_ValidarSessao @Token,'ADMIN',@U OUTPUT;
  SELECT u.UsuarioID,u.Nome,u.Usuario,u.PerfilID,p.Nome AS Perfil,u.Ativo FROM dbo.Usuarios u JOIN dbo.Perfis p ON p.PerfilID=u.PerfilID ORDER BY u.Nome; END;
 GO
+-- Fornece os perfis disponíveis para a administração de usuários.
 CREATE OR ALTER PROCEDURE dbo.usp_PerfisListar @Token UNIQUEIDENTIFIER
 AS BEGIN SET NOCOUNT ON; DECLARE @U INT; EXEC dbo.usp_ValidarSessao @Token,'LEITURA',@U OUTPUT; SELECT * FROM dbo.Perfis ORDER BY PerfilID; END;
 GO
+-- Na edição, uma credencial nula preserva a senha. A inclusão exige uma credencial válida.
 CREATE OR ALTER PROCEDURE dbo.usp_UsuariosSalvar @Token UNIQUEIDENTIFIER,@ID INT,@Nome NVARCHAR(100),@Usuario NVARCHAR(50),@PerfilID INT,@Ativo BIT,@Credencial VARCHAR(512)=NULL
 AS
 BEGIN
@@ -112,6 +123,8 @@ BEGIN
  END TRY BEGIN CATCH IF XACT_STATE()<>0 ROLLBACK; THROW; END CATCH;
 END;
 GO
+-- A leitura protegida do saldo evita que duas saídas concorrentes usem a mesma disponibilidade.
+-- O saldo e o lançamento que justifica a alteração são confirmados juntos.
 CREATE OR ALTER PROCEDURE dbo.usp_EstoqueMovimentar @Token UNIQUEIDENTIFIER,@ProdutoID INT,@Tipo CHAR(1),@Quantidade INT,@Motivo NVARCHAR(250)
 AS
 BEGIN
@@ -130,19 +143,23 @@ BEGIN
  END TRY BEGIN CATCH IF XACT_STATE()<>0 ROLLBACK; THROW; END CATCH;
 END;
 GO
+-- Fornece os terminais para seleção na abertura de caixa.
 CREATE OR ALTER PROCEDURE dbo.usp_TerminaisListar @Token UNIQUEIDENTIFIER
 AS BEGIN SET NOCOUNT ON; DECLARE @U INT; EXEC dbo.usp_ValidarSessao @Token,'LEITURA',@U OUTPUT; SELECT * FROM dbo.TerminaisCaixa WHERE Ativo=1 ORDER BY Nome; END;
 GO
+-- Fornece os caixas disponíveis para as operações da sessão.
 CREATE OR ALTER PROCEDURE dbo.usp_CaixasListar @Token UNIQUEIDENTIFIER
 AS BEGIN SET NOCOUNT ON; DECLARE @U INT; EXEC dbo.usp_ValidarSessao @Token,'LEITURA',@U OUTPUT;
  SELECT c.*,t.Nome AS Terminal,u.Nome AS Operador FROM dbo.Caixas c JOIN dbo.TerminaisCaixa t ON t.TerminalCaixaID=c.TerminalCaixaID JOIN dbo.Usuarios u ON u.UsuarioID=c.UsuarioAberturaID WHERE c.Status='ABERTO' ORDER BY c.CaixaID; END;
 GO
+-- Calcula o dinheiro esperado para conferência. A 007 amplia a discriminação dos meios eletrônicos.
 CREATE OR ALTER PROCEDURE dbo.usp_CaixaResumo @Token UNIQUEIDENTIFIER,@CaixaID INT
 AS BEGIN SET NOCOUNT ON; DECLARE @U INT; EXEC dbo.usp_ValidarSessao @Token,'LEITURA',@U OUTPUT;
  SELECT c.CaixaID,c.Status,c.SaldoInicial,c.SaldoInicial+COALESCE(SUM(CASE WHEN m.FormaPagamento='DINHEIRO' THEN CASE WHEN m.TipoMovimento IN('VENDA','SUPRIMENTO') THEN m.Valor ELSE -m.Valor END ELSE 0 END),0) AS DinheiroEsperado,
  COALESCE(SUM(CASE WHEN m.FormaPagamento<>'DINHEIRO' THEN CASE WHEN m.TipoMovimento='VENDA' THEN m.Valor WHEN m.TipoMovimento='ESTORNO' THEN -m.Valor ELSE 0 END ELSE 0 END),0) AS EletronicosLiquidos
  FROM dbo.Caixas c LEFT JOIN dbo.MovimentosCaixa m ON m.CaixaID=c.CaixaID WHERE c.CaixaID=@CaixaID GROUP BY c.CaixaID,c.Status,c.SaldoInicial; END;
 GO
+-- A abertura reserva o terminal e fixa o saldo inicial para a conferência posterior.
 CREATE OR ALTER PROCEDURE dbo.usp_AbrirCaixa @Token UNIQUEIDENTIFIER,@TerminalCaixaID INT,@SaldoInicial DECIMAL(12,2)
 AS
 BEGIN
@@ -157,6 +174,7 @@ BEGIN
  END TRY BEGIN CATCH IF XACT_STATE()<>0 ROLLBACK; THROW; END CATCH;
 END;
 GO
+-- Suprimentos e sangrias alteram o numerário disponível sem compor o faturamento de vendas.
 CREATE OR ALTER PROCEDURE dbo.usp_MovimentarCaixa @Token UNIQUEIDENTIFIER,@CaixaID INT,@Tipo VARCHAR(12),@Valor DECIMAL(12,2),@Motivo NVARCHAR(250)
 AS
 BEGIN
@@ -174,6 +192,7 @@ BEGIN
  END TRY BEGIN CATCH IF XACT_STATE()<>0 ROLLBACK; THROW; END CATCH;
 END;
 GO
+-- A conferência compara o valor contado com o saldo físico esperado, excluindo pagamentos eletrônicos.
 CREATE OR ALTER PROCEDURE dbo.usp_FecharCaixa @Token UNIQUEIDENTIFIER,@CaixaID INT,@Conferido DECIMAL(12,2)
 AS
 BEGIN
@@ -190,6 +209,8 @@ BEGIN
  END TRY BEGIN CATCH IF XACT_STATE()<>0 ROLLBACK; THROW; END CATCH;
 END;
 GO
+-- Esta versão histórica reúne venda, pagamentos, estoque e caixa em uma transação.
+-- A 007 também confere o conteúdo da requisição antes de reutilizar uma venda.
 CREATE OR ALTER PROCEDURE dbo.usp_FinalizarVenda @Token UNIQUEIDENTIFIER,@CaixaID INT,@ClienteID INT=NULL,@Desconto DECIMAL(12,2)=0,@Chave UNIQUEIDENTIFIER,@Itens NVARCHAR(MAX),@Pagamentos NVARCHAR(MAX)
 AS
 BEGIN
@@ -253,6 +274,8 @@ BEGIN
  END TRY BEGIN CATCH IF XACT_STATE()<>0 ROLLBACK; THROW; END CATCH;
 END;
 GO
+-- O cancelamento exige justificativa e uma venda finalizada. A mudança de estado e as reversões
+-- de estoque e caixa são atômicas para impedir devolução parcial ou em duplicidade.
 CREATE OR ALTER PROCEDURE dbo.usp_CancelarVenda @Token UNIQUEIDENTIFIER,@VendaID INT,@CaixaEstornoID INT,@Motivo NVARCHAR(250)
 AS
 BEGIN
@@ -268,6 +291,7 @@ BEGIN
  SELECT @Dinheiro=SaldoInicial FROM dbo.Caixas WHERE CaixaID=@CaixaEstornoID;
  SELECT @Dinheiro=@Dinheiro+COALESCE(SUM(CASE WHEN TipoMovimento IN('VENDA','SUPRIMENTO') THEN Valor ELSE -Valor END),0) FROM dbo.MovimentosCaixa WHERE CaixaID=@CaixaEstornoID AND FormaPagamento='DINHEIRO';
  SELECT @Devolver=COALESCE(SUM(Valor),0) FROM dbo.PagamentosVenda WHERE VendaID=@VendaID AND FormaPagamento='DINHEIRO';
+ -- Só a parcela paga em dinheiro exige numerário disponível no caixa escolhido para o estorno.
  IF @Devolver>@Dinheiro THROW 50523,N'Dinheiro insuficiente para devolver. Registre um suprimento ou selecione outro caixa.',1;
 
  UPDATE p SET EstoqueAtual=p.EstoqueAtual+i.Qtd FROM dbo.Produtos p JOIN(SELECT ProdutoID,SUM(Quantidade) Qtd FROM dbo.ItensVenda WHERE VendaID=@VendaID AND TipoItem='P' GROUP BY ProdutoID)i ON i.ProdutoID=p.ProdutoID;
@@ -279,6 +303,7 @@ BEGIN
  END TRY BEGIN CATCH IF XACT_STATE()<>0 ROLLBACK; THROW; END CATCH;
 END;
 GO
+-- O tipo determina a consulta e a permissão necessária. A 007 acrescenta paginação ao histórico.
 CREATE OR ALTER PROCEDURE dbo.usp_ConsultaOperacional @Token UNIQUEIDENTIFIER,@Tipo VARCHAR(30),@Inicio DATE,@Fim DATE,@ID INT=0
 AS
 BEGIN
@@ -296,9 +321,11 @@ BEGIN
  ELSE THROW 50601,N'Consulta desconhecida.',1;
 END;
 GO
+-- Carrega os parâmetros compartilhados pelas estações do estabelecimento.
 CREATE OR ALTER PROCEDURE dbo.usp_ConfiguracoesObter @Token UNIQUEIDENTIFIER
 AS BEGIN SET NOCOUNT ON; DECLARE @U INT; EXEC dbo.usp_ValidarSessao @Token,'ADMIN',@U OUTPUT; SELECT * FROM dbo.Configuracoes WHERE ConfiguracaoID=1; END;
 GO
+-- Centraliza a alteração administrativa dos parâmetros usados pelas demais estações.
 CREATE OR ALTER PROCEDURE dbo.usp_ConfiguracoesSalvar @Token UNIQUEIDENTIFIER,@Nome NVARCHAR(150),@PermitirNegativo BIT,@LimiteAdministrador DECIMAL(5,2),@LimiteGerente DECIMAL(5,2),@LimiteVendedor DECIMAL(5,2)
 AS
 BEGIN
@@ -311,6 +338,8 @@ BEGIN
  END TRY BEGIN CATCH IF XACT_STATE()<>0 ROLLBACK; THROW; END CATCH;
 END;
 GO
+-- O serviço SQL precisa gravar no destino. COPY_ONLY preserva a base dos backups diferenciais.
+-- A auditoria de sucesso depende da verificação do arquivo pelo servidor.
 CREATE OR ALTER PROCEDURE dbo.usp_BackupCriar @Token UNIQUEIDENTIFIER,@ArquivoBackup NVARCHAR(1000)=NULL OUTPUT
 AS
 BEGIN

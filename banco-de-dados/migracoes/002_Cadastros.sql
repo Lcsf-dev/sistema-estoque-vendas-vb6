@@ -2,8 +2,11 @@
 GO
 SET XACT_ABORT ON;
 
+-- Nos cinco cadastros, Obter devolve a versão que a tela deve reenviar ao editar ou mudar a situação.
+-- Se a versão já mudou, o erro 50100 exige nova leitura para evitar sobrescrever outra edição.
 IF COL_LENGTH('dbo.Categorias','Versao') IS NULL ALTER TABLE dbo.Categorias ADD Versao ROWVERSION;
 GO
+-- As listagens limitam a busca a 500 registros e só exibem inativos por solicitação explícita.
 CREATE OR ALTER PROCEDURE dbo.usp_CategoriasListar
     @Busca NVARCHAR(150)=N'', @IncluirInativos BIT=0
 , @Token UNIQUEIDENTIFIER=NULL
@@ -24,6 +27,7 @@ BEGIN
  SELECT * FROM dbo.Categorias WHERE CategoriaID=@ID;
 END;
 GO
+-- A inativação mantém o identificador usado pelos produtos já vinculados.
 CREATE OR ALTER PROCEDURE dbo.usp_CategoriasSituacao @ID INT,@Ativo BIT,@Versao BINARY(8)
 , @Token UNIQUEIDENTIFIER=NULL
 AS
@@ -34,6 +38,7 @@ BEGIN
  SELECT @ID AS ID;
 END;
 GO
+-- O código zero indica inclusão. Na edição, a versão precisa corresponder ao registro selecionado.
 CREATE OR ALTER PROCEDURE dbo.usp_CategoriasSalvar
  @ID INT=0, @Versao BINARY(8)=NULL,
  @Nome NVARCHAR(100)
@@ -88,6 +93,7 @@ BEGIN
  SELECT @ID AS ID;
 END;
 GO
+-- Os campos opcionais em branco são normalizados para NULL antes da gravação.
 CREATE OR ALTER PROCEDURE dbo.usp_ClientesSalvar
  @ID INT=0, @Versao BINARY(8)=NULL,
  @Nome NVARCHAR(100),
@@ -140,6 +146,7 @@ BEGIN
  SELECT * FROM dbo.Fornecedores WHERE FornecedorID=@ID;
 END;
 GO
+-- Desativar o fornecedor preserva as referências dos produtos existentes.
 CREATE OR ALTER PROCEDURE dbo.usp_FornecedoresSituacao @ID INT,@Ativo BIT,@Versao BINARY(8)
 , @Token UNIQUEIDENTIFIER=NULL
 AS
@@ -210,6 +217,8 @@ BEGIN
  SELECT @ID AS ID;
 END;
 GO
+-- Os vínculos informados precisam estar ativos. O saldo atual é mantido pelas movimentações
+-- de estoque e pelas vendas, fora da edição dos dados comerciais.
 CREATE OR ALTER PROCEDURE dbo.usp_ProdutosSalvar
  @ID INT=0, @Versao BINARY(8)=NULL,
  @Nome NVARCHAR(150),
@@ -275,6 +284,7 @@ BEGIN
  SELECT @ID AS ID;
 END;
 GO
+-- A edição exige a versão lida pela tela. A inclusão segue o contrato de usp_ServicoInserir na 004.
 CREATE OR ALTER PROCEDURE dbo.usp_ServicosAtualizar
  @ID INT,@Versao BINARY(8),@Nome NVARCHAR(150),@Descricao NVARCHAR(500),@Preco DECIMAL(12,2),@DuracaoEstimadaMinutos INT
 , @Token UNIQUEIDENTIFIER=NULL

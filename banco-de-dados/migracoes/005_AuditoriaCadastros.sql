@@ -1,5 +1,9 @@
 USE SEV_DB;
 GO
+-- Os cinco gatilhos registram as mudanças na mesma transação do cadastro.
+-- A junção pela chave preserva inclusões e exclusões mesmo quando o comando afeta várias linhas.
+-- O contexto vem da validação de sessão. Sem usuário reconhecido, o registro fica sem autoria.
+-- As imagens em JSON registram o estado anterior e o posterior de cada linha.
 CREATE OR ALTER TRIGGER dbo.trg_Categorias_Auditoria ON dbo.Categorias
 AFTER INSERT, UPDATE, DELETE AS
 BEGIN

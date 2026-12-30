@@ -1,6 +1,8 @@
 ﻿USE SEV_DB;
 GO
 
+-- A ordem dos parâmetros preserva a chamada posicional via ADO, inclusive a saída do código gerado.
+-- O valor padrão de @Token mantém a assinatura compatível, mas a inclusão exige autorização de cadastro.
 CREATE OR ALTER PROCEDURE dbo.usp_ServicoInserir
     @Nome NVARCHAR(150),
     @Descricao NVARCHAR(500),

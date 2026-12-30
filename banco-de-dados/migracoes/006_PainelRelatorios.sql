@@ -1,10 +1,12 @@
 USE SEV_DB;
 GO
+-- Painel e relatórios usam o mesmo critério para excluir vendas canceladas do faturamento.
 CREATE OR ALTER VIEW dbo.vw_VendasFinalizadas
 AS
 SELECT v.VendaID,v.NumeroVenda,v.DataVenda,v.ClienteID,v.UsuarioID,v.CaixaID,v.SubTotal,v.Desconto,v.TotalVenda
 FROM dbo.Vendas v WHERE v.Status='FINALIZADA';
 GO
+-- O dia começa à meia-noite do servidor. O alerta inclui produtos ativos exatamente no mínimo.
 CREATE OR ALTER PROCEDURE dbo.usp_PainelResumo @Token UNIQUEIDENTIFIER
 AS
 BEGIN
@@ -17,6 +19,8 @@ BEGIN
  (SELECT COUNT(*) FROM dbo.Caixas WHERE Status='ABERTO') AS CaixasAbertos;
 END;
 GO
+-- O limite exclusivo do dia seguinte inclui todo o último dia solicitado.
+-- Descrição e custo vêm do item vendido para evitar que edições do cadastro reescrevam o histórico.
 CREATE OR ALTER PROCEDURE dbo.usp_RelatorioItens @Token UNIQUEIDENTIFIER,@Inicio DATE,@Fim DATE
 AS
 BEGIN
