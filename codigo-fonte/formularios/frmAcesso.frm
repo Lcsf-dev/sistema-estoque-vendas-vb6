@@ -25,11 +25,10 @@ Begin VB.Form frmAcesso
    End
    Begin VB.Image uiLogo
       Picture = "frmAcesso.frx":3AFA
-      Stretch = -1
       Left = 0
       Top = 0
-      Width = 300
-      Height = 300
+      Width = 1350
+      Height = 1350
    End
    Begin VB.Label lblNome
       Left = 400

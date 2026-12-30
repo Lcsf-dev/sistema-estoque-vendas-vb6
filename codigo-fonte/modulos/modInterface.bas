@@ -9,6 +9,7 @@ Private Declare Function AplicarEstilo Lib "user32" Alias "SetWindowLongA" (ByVa
 Private Declare Function EscreverSimbolo Lib "gdi32" Alias "TextOutW" (ByVal contexto As Long, ByVal x As Long, ByVal y As Long, ByVal textoUnicode As Long, ByVal tamanho As Long) As Long
 Private mOrganizando As Boolean
 Private mEscala As Single
+Private Const SLOGAN As String = "Controle hoje. Cresça amanhã."
 Private Const FUNDO As Long = &HF9F5F1
 Private Const TEXTO As Long = &H33251B
 Private Const SUAVE As Long = &H624C38
@@ -191,6 +192,8 @@ ProximoControle:
     Select Case formulario.Name
         Case "frmPrincipal"
             Painel formulario, "uiLateral", AZUL
+            Rotulo formulario, "uiSigla", "SEV", 19.5, True, vbWhite
+            Rotulo formulario, "uiNomeSistema", "Sistema de Estoque e Vendas", 8.25, False, vbWhite
             Rotulo formulario, "uiOperacoes", "OPERAÇÕES", 10, True, vbWhite
             Painel formulario, "uiAtivo", RGB(23, 184, 214)
             formulario.Controls("uiAtivo").Visible = False
@@ -210,7 +213,7 @@ ProximoControle:
                 Rotulo formulario, "uiDia" & indiceItem, "", 9, False, SUAVE
             Next indiceItem
             formulario.Controls("uiTitulo").Caption = "Visão geral"
-            formulario.Controls("uiSubtitulo").Caption = "Seu negócio, em um só lugar."
+            formulario.Controls("uiSubtitulo").Caption = SLOGAN
             Rotulo formulario, "uiEstabelecimento", "Meu estabelecimento", 16, True
             Rotulo formulario, "uiUsuario", NomeUsuarioAtual & "  /  " & PerfilAtual, 10.5
             Rotulo formulario, "uiHoje", Format$(Date, "dd/mm/yyyy"), 10.5
@@ -271,7 +274,9 @@ ProximoControle:
             Rotulo formulario, "uiEstado", "SEV 1.3  |  Conectando...", 10, False, SUAVE
             formulario.Controls("uiEstado").Alignment = 2
             formulario.Controls("uiSubtitulo").Alignment = 2
-            formulario.Controls("uiSubtitulo").Caption = "Controle hoje. Cresça amanhã."
+            formulario.Controls("uiSubtitulo").Caption = SLOGAN
+            Rotulo formulario, "uiSigla", "SEV", 31.5, True, AZUL
+            Rotulo formulario, "uiNomeSistema", "Sistema de Estoque e Vendas", 12, False, AZUL
             formulario.cmdEntrar.Default = True
             formulario.Width = 580 * 15
             formulario.Height = 730 * 15
@@ -476,7 +481,19 @@ Private Sub OrganizarPrincipal(ByVal formulario As Form, ByVal larguraUtil As Si
     Posicionar formulario, "uiLateral", 0, 0, 232, alturaUtil
     Dim icones As Variant, botao As CommandButton, linha As Single
 
-    Posicionar formulario, "uiLogo", 8, 9, 218, 57
+    ' Escolhe o maior cubo que cabe sem ampliação. A imagem conserva a resolução do FRX.
+    Dim cubo As VB.Image, lado As Single
+    lado = 57 * 15 * mEscala
+    formulario.uiLogoGrande.Visible = (formulario.uiLogoGrande.Width <= lado + Screen.TwipsPerPixelX / 2)
+    formulario.uiLogo.Visible = Not formulario.uiLogoGrande.Visible
+    If formulario.uiLogoGrande.Visible Then
+        Set cubo = formulario.uiLogoGrande
+    Else
+        Set cubo = formulario.uiLogo
+    End If
+    cubo.Move 36.5 * 15 * mEscala - cubo.Width / 2, 37.5 * 15 * mEscala - cubo.Height / 2
+    Posicionar formulario, "uiSigla", 70, 9, 158, 34
+    Posicionar formulario, "uiNomeSistema", 71, 45, 158, 21
     Posicionar formulario, "uiOperacoes", 18, 74, 194, 22
     Posicionar formulario, "uiCadastros", 18, 266, 194, 22
     Posicionar formulario, "uiAdmin", 18, 497, 194, 22
@@ -690,7 +707,12 @@ Private Sub OrganizarAcesso(ByVal formulario As Form, ByVal larguraUtil As Singl
 
     largura = Menor(450, larguraUtil - 80)
     x = (larguraUtil - largura) / 2
-    Posicionar formulario, "uiLogo", (larguraUtil - 342) / 2, 12, 342, 90
+    ' Centraliza a marca mantendo o cubo em pixels nativos e o texto em Segoe UI.
+    Dim inicioMarca As Single
+    inicioMarca = (larguraUtil - 310) / 2
+    formulario.uiLogo.Move inicioMarca * 15 * mEscala, 57 * 15 * mEscala - formulario.uiLogo.Height / 2
+    Posicionar formulario, "uiSigla", inicioMarca + 96, 12, 215, 56
+    Posicionar formulario, "uiNomeSistema", inicioMarca + 98, 69, 224, 30
     Posicionar formulario, "uiSubtitulo", x, 105, largura, 26
     Posicionar formulario, "uiEstado", x, alturaUtil - 36, largura, 24
     y = 142

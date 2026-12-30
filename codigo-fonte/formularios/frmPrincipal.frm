@@ -56,11 +56,18 @@ Begin VB.Form frmPrincipal
    End
    Begin VB.Image uiLogo
       Picture = "frmPrincipal.frx":3AFA
-      Stretch = -1
       Left = 0
       Top = 0
-      Width = 300
-      Height = 300
+      Width = 855
+      Height = 855
+   End
+   Begin VB.Image uiLogoGrande
+      Picture = "frmPrincipal.frx":6188
+      Visible = 0
+      Left = 0
+      Top = 0
+      Width = 1155
+      Height = 1155
    End
    Begin VB.CommandButton cmdTestarConexao 
       Caption         =   "Testar conexão"
