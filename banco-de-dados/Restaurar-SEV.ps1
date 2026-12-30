@@ -1,4 +1,5 @@
-﻿param(
+﻿# Por padrão, recupera uma cópia separada. A substituição exige opção explícita e origem compatível.
+param(
     [Parameter(Mandatory = $true)][string]$ArquivoBackup,
     [string]$Servidor = '.\SQLEXPRESS',
     [string]$BancoDestino = ('SEV_Recuperado_'+(Get-Date -Format 'yyyyMMdd_HHmmss')),
@@ -33,10 +34,12 @@ $configuracao['TrustServerCertificate'] = $Servidor -in '.\SQLEXPRESS', 'localho
 $conexao.ConnectionString = $configuracao.ConnectionString
 $conexao.Open()
 
+# Escapa aspas de caminhos e nomes lógicos usados como literais nas instruções de restauração.
 function Formatar-LiteralSql([string]$valor) {
     return "N'"+$valor.Replace("'", "''")+"'"
 }
 
+# Retorna a tabela inteira para preservar os metadados mesmo quando a consulta traz uma única linha.
 function Consultar-Dados([string]$sql) {
     $comando = $conexao.CreateCommand()
     $comando.CommandTimeout = 600
@@ -47,6 +50,7 @@ function Consultar-Dados([string]$sql) {
     return , $dados
 }
 
+# Executa as etapas de recuperação na conexão administrativa e propaga falhas para a limpeza final.
 function Executar-ComandoSql([string]$sql) {
     $comando = $conexao.CreateCommand()
     $comando.CommandTimeout = 600
@@ -57,6 +61,7 @@ $modoExclusivo = $false
 
 try {
     $origem = Formatar-LiteralSql $ArquivoBackup
+    # Confere a origem declarada no backup antes de escolher os arquivos físicos do destino.
     $cabecalho = Consultar-Dados "RESTORE HEADERONLY FROM DISK=$origem;"
     if ($cabecalho.Rows.Count -ne 1 -or $cabecalho.Rows[0].DatabaseName -ne $OrigemEsperada -or $cabecalho.Rows[0].BackupType -ne 1) {
         throw 'Use um arquivo contendo exatamente um backup completo do banco esperado.'
@@ -70,6 +75,7 @@ try {
     }
     $movimentos = @()
     $indice = 0
+    # Cada arquivo lógico recebe um caminho próprio para evitar reutilizar os arquivos físicos da origem.
     foreach ($arquivo in $arquivos.Rows) {
         $indice++
         if ($arquivo.Type -notin @('D', 'L')) {
@@ -97,6 +103,7 @@ try {
             throw 'Restauração cancelada.'
         }
         if ($existe) {
+            # A cópia preventiva precisa passar pela verificação antes de desconectar os usuários do banco atual.
             $preventivo = Join-Path $pastas.Rows[0].Backups ($BancoDestino+'_antes_restauracao_'+[Guid]::NewGuid().ToString('N')+'.bak')
             Executar-ComandoSql ("BACKUP DATABASE [$BancoDestino] TO DISK="+(Formatar-LiteralSql $preventivo)+' WITH COPY_ONLY,CHECKSUM;')
             Executar-ComandoSql ('RESTORE VERIFYONLY FROM DISK='+(Formatar-LiteralSql $preventivo)+' WITH CHECKSUM;')
@@ -112,6 +119,7 @@ try {
     Executar-ComandoSql ("RESTORE DATABASE [$BancoDestino] FROM DISK=$origem WITH $opcoes,RECOVERY,CHECKSUM;")
     Executar-ComandoSql "ALTER DATABASE [$BancoDestino] SET MULTI_USER;"
     $modoExclusivo = $false
+    # Confere a integridade da base restaurada antes de invalidar as sessões trazidas pelo backup.
     Executar-ComandoSql "DBCC CHECKDB ([$BancoDestino]) WITH NO_INFOMSGS;"
     Executar-ComandoSql "USE [$BancoDestino]; IF OBJECT_ID('dbo.SessoesAplicacao','U') IS NOT NULL DELETE dbo.SessoesAplicacao;"
     $conexao.ChangeDatabase("master")
@@ -120,6 +128,7 @@ try {
         Write-Output 'O banco original foi preservado. Este banco recuperado serve para conferir os dados antes de uma substituição.'
     }
 } finally {
+    # Se a restauração falhar após o bloqueio, tenta devolver o acesso aos demais usuários.
     if ($modoExclusivo) {
         try {
             Executar-ComandoSql "ALTER DATABASE [$BancoDestino] SET MULTI_USER;"

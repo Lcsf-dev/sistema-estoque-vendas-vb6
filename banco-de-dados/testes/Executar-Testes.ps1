@@ -1,4 +1,5 @@
-﻿param(
+﻿# Cada execução usa uma base com identificador único para isolar dados, sessões e bloqueios.
+param(
     [string]$Servidor = '.\SQLEXPRESS',
     [switch]$ConservarBanco,
     [switch]$EnsaiarAtualizacao,
@@ -17,6 +18,7 @@ $configuracao['TrustServerCertificate'] = $Servidor -in '.\SQLEXPRESS', 'localho
 $conexaoBanco = New-Object System.Data.SqlClient.SqlConnection $configuracao.ConnectionString
 $conexaoBanco.Open()
 
+# Executa a preparação e a limpeza na conexão do ensaio, sem incorporar contagens de linhas aos resultados.
 function Executar-ComandoSql([string]$sql) {
     $comando = $conexaoBanco.CreateCommand()
     $comando.CommandTimeout = 120
@@ -24,12 +26,14 @@ function Executar-ComandoSql([string]$sql) {
     [void]$comando.ExecuteNonQuery()
 }
 
+# A vírgula preserva valores binários como a versão de um cadastro em um único objeto.
 function Obter-ValorSql([string]$sql) {
     $comando = $conexaoBanco.CreateCommand()
     $comando.CommandText = $sql
     return , $comando.ExecuteScalar()
 }
 
+# A primeira condição falsa interrompe o ensaio e identifica a regra que falhou.
 function Verificar-Resultado([bool]$condicao, [string]$nome) {
     if (!$condicao) {
         throw "FALHOU: $nome"
@@ -37,6 +41,7 @@ function Verificar-Resultado([bool]$condicao, [string]$nome) {
     Write-Output "OK: $nome"
 }
 
+# O DataSet mantém os resultados separados para validar rotinas que devolvem várias tabelas.
 function Ler-Resultados([System.Data.SqlClient.SqlCommand]$comando) {
     $dados = New-Object System.Data.DataSet
     $adaptador = New-Object System.Data.SqlClient.SqlDataAdapter $comando
@@ -48,6 +53,7 @@ function Ler-Resultados([System.Data.SqlClient.SqlCommand]$comando) {
     }
 }
 
+# Executa a consulta distribuída com o sistema para que o teste acompanhe alterações no próprio SQL.
 function Consultar-Arquivo([string]$caminho) {
     $comando = $conexaoBanco.CreateCommand()
     try {
@@ -59,6 +65,7 @@ function Consultar-Arquivo([string]$caminho) {
     }
 }
 
+# Compara os totais do relatório com a venda de referência antes e depois do cancelamento.
 function Verificar-VendasPorPeriodo([int]$quantidade, [decimal]$valor, [int]$produtos) {
     $relatorio = Consultar-Arquivo '..\consultas\VendasPorPeriodo.sql'
     $vendedores = $relatorio.Tables[0].Rows
@@ -78,6 +85,7 @@ function Verificar-VendasPorPeriodo([int]$quantidade, [decimal]$valor, [int]$pro
     ) "Itens por período com $produtos produto(s) e $quantidade serviço(s)"
 }
 
+# Deriva os parâmetros do servidor para testar a assinatura real e distinguir valores nulos de saídas.
 function Executar-Procedimento([string]$nome, [hashtable]$valores) {
     $comando = $conexaoBanco.CreateCommand()
     $comando.CommandType = 'StoredProcedure'
@@ -106,6 +114,7 @@ function Executar-Procedimento([string]$nome, [hashtable]$valores) {
     return , $dados
 }
 
+# Apenas o erro SQL esperado comprova a recusa. Sucesso indevido ou falha de infraestrutura reprova o teste.
 function Confirmar-Recusa([string]$nome, [hashtable]$valores, [int]$codigo) {
     try {
         $null = Executar-Procedimento $nome $valores
@@ -197,6 +206,7 @@ try {
         SaldoInicial = 0
     } 50401
     # A restauração usa uma segunda base exclusiva desta execução.
+    # Parte da estrutura 1.2, testa a migração e sua reexecução e confere a recuperação do backup anterior.
     if ($EnsaiarAtualizacao) {
         $pasta = Obter-ValorSql "SELECT CONVERT(nvarchar(500),SERVERPROPERTY('InstanceDefaultBackupPath'))"
         $resultado = @{}
@@ -244,6 +254,7 @@ try {
     Executar-ComandoSql "CREATE USER OperadorTeste WITHOUT LOGIN; ALTER ROLE sev_operacao ADD MEMBER OperadorTeste;"
     Verificar-Resultado ((Obter-ValorSql "EXECUTE AS USER='OperadorTeste'; SELECT COALESCE(HAS_PERMS_BY_NAME('dbo.Vendas','OBJECT','SELECT'),0)+COALESCE(HAS_PERMS_BY_NAME('dbo.usp_BackupCriar','OBJECT','EXECUTE'),0)+1-COALESCE(HAS_PERMS_BY_NAME('dbo.usp_FinalizarVenda','OBJECT','EXECUTE'),0); REVERT;") -eq 0) 'Sem leitura direta ou backup'
     $chave = [Guid]::NewGuid()
+    # A repetição da mesma chave e dos mesmos dados deve recuperar a venda sem duplicar lançamentos.
     $venda = @{
         CaixaID = $caixa
         ClienteID = $cliente
@@ -265,6 +276,7 @@ try {
     }
     Verificar-Resultado ($resumo.Tables[0].Rows[0].DinheiroEsperado -eq 120 -and $resumo.Tables[0].Rows[0].EletronicosLiquidos -eq 15) 'Caixa separa dinheiro e PIX'
     Verificar-Resultado ($resumo.Tables[0].Rows[0].PixLiquido -eq 15 -and $resumo.Tables[0].Rows[0].CreditoLiquido -eq 0) 'PIX separado dos cartões'
+    # Isola dois motivos de recusa, a alteração do desconto na mesma chave e o envio após conciliação sem venda.
     $outra = $venda.Clone()
     $outra.Desconto = 1
     Confirmar-Recusa 'usp_FinalizarVenda' $outra 50701
@@ -284,6 +296,7 @@ try {
         [void]$comandoSql.ExecuteNonQuery()
         $consulta = $conexaoBanco.CreateCommand()
         $consulta.CommandText = "EXEC dbo.usp_ReconciliarVenda '$script:identificadorSessao','$chave'"
+        # A chamada assíncrona permite liberar o bloqueio enquanto a outra sessão tenta conciliar a venda.
         $tarefa = $consulta.ExecuteScalarAsync()
         Start-Sleep -Milliseconds 250
         Verificar-Resultado (!$tarefa.IsCompleted) 'Reconciliação aguarda a transação concorrente'
@@ -360,6 +373,7 @@ try {
     Verificar-Resultado ($retorno.Tables[0].Rows[0].Esperado -eq 130 -and $retorno.Tables[0].Rows[0].Diferenca -eq -1) 'Fechamento calcula saldo e diferença'
     $venda.Chave = [Guid]::NewGuid()
     Confirmar-Recusa 'usp_FinalizarVenda' $venda 50504
+    # Guarda a versão anterior para simular uma tela desatualizada após a edição por outro operador.
     $versao = Obter-ValorSql "SELECT Versao FROM dbo.Categorias WHERE CategoriaID=$categoria"
     $null = Executar-Procedimento 'usp_CategoriasSalvar' @{
         ID = $categoria
@@ -427,6 +441,7 @@ WHERE Entidade = N'Categorias' AND RegistroID = $categoria AND Acao = N'Cadastro
     } 50200
     if ($MedirConsultas) {
         Executar-ComandoSql 'EXEC sys.sp_query_store_flush_db'
+        # As medições do Query Store refletem apenas a carga gerada nesta base de testes.
         $medicao = Obter-ValorSql @"
 SELECT STRING_AGG(CONVERT(nvarchar(max),CONCAT(nome,' | execucoes=',quantidade,' | leituras medias=',leituras,' | us medios=',duracao)),CHAR(10))
 FROM (
@@ -448,6 +463,7 @@ FROM (
     Write-Output 'INTEGRAÇÃO SQL CONCLUÍDA. Dados exclusivamente no banco de validação.'
 } finally {
     try {
+        # A limpeza exige a confirmação de criação e a conferência do nome antes de remover o banco.
         if ($criado -and !$ConservarBanco) {
             if ($banco -notmatch '^SEV_TESTES_[a-f0-9]{32}$') {
                 throw 'Nome inesperado: limpeza recusada.'

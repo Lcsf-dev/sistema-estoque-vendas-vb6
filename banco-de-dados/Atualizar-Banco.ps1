@@ -1,4 +1,5 @@
-﻿[CmdletBinding()]
+﻿# Atualiza a base 1.2 indicada explicitamente e exige um backup verificado antes da migração.
+[CmdletBinding()]
 param(
     [string]$Servidor = '.\SQLEXPRESS',
     [Parameter(Mandatory)][ValidatePattern('^(?:[A-Za-z][A-Za-z0-9_]{0,63}|SEV_DB_1\.3)$')][string]$BancoDestino,
@@ -19,6 +20,7 @@ $configuracao['TrustServerCertificate'] = $Servidor -in '.\SQLEXPRESS', 'localho
 $conexaoBanco = New-Object System.Data.SqlClient.SqlConnection $configuracao.ConnectionString
 $transacao = $null
 
+# Usa a conexão do destino em todos os lotes e vincula os comandos à transação quando ela está ativa.
 function Executar-Lote([string]$Sql) {
     $comandoSql = $conexaoBanco.CreateCommand()
     $comandoSql.CommandText = $Sql
@@ -32,6 +34,7 @@ function Executar-Lote([string]$Sql) {
 
 try {
     $conexaoBanco.Open()
+    # Uma base já na versão 007 dispensa reaplicação. Um histórico inesperado exige revisão manual.
     $estado = Executar-Lote "SELECT COALESCE(OBJECT_ID('dbo.HistoricoMigracoes'),0)"
     if ($estado -ne 0) {
         $versao = Executar-Lote 'SELECT MAX(Ordem) FROM dbo.HistoricoMigracoes'
@@ -55,9 +58,11 @@ IF OBJECT_ID('dbo.usp_PainelResumo','P') IS NULL
          'trg_Produtos_Auditoria','trg_Servicos_Auditoria'))<>5
     THROW 50700,'Base 1.2 incompleta',1;
 "@
+    # O caminho é acessado pelo serviço SQL. O nome único preserva cópias de tentativas anteriores.
     $arquivo = $PastaBackup.TrimEnd('\')+'\'+$BancoDestino+'_'+[Guid]::NewGuid().ToString('N')+'.bak'
     $null = Executar-Lote "BACKUP DATABASE [$BancoDestino] TO DISK=@Arquivo WITH COPY_ONLY,CHECKSUM"
     $null = Executar-Lote 'RESTORE VERIFYONLY FROM DISK=@Arquivo WITH CHECKSUM'
+    # O ensaio de restauração só recebe o caminho depois que o servidor verifica o backup.
     if ($null -ne $Resultado) {
         $Resultado.Arquivo = $arquivo
     }

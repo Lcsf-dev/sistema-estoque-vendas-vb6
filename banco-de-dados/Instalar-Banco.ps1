@@ -1,4 +1,5 @@
-﻿param(
+﻿# Instala uma base nova. A atualização de bases existentes é feita por Atualizar-Banco.ps1.
+param(
     [string]$Servidor = '.\SQLEXPRESS',
     [string]$BancoDestino = 'SEV_DB_1.3',
     [switch]$BaseTeste12
@@ -18,12 +19,14 @@ $conexao = New-Object System.Data.SqlClient.SqlConnection $configuracao.Connecti
 $conexao.Open()
 $transacao = $null
 
+# Adapta as referências ao banco padrão para executar cada arquivo no destino validado.
 function Executar-ArquivoSql([string]$relativo) {
     $sql = Get-Content -LiteralPath (Join-Path $PSScriptRoot $relativo) -Raw -Encoding UTF8
     # Em T-SQL, o ponto da versão pertence ao nome do banco.
     $sql = $sql.Replace('USE SEV_DB;', 'USE [SEV_DB];')
     $sql = $sql.Replace('BACKUP DATABASE SEV_DB TO', 'BACKUP DATABASE [SEV_DB] TO')
     $sql = $sql.Replace('SEV_DB', $BancoDestino)
+    # GO separa lotes no cliente. A mesma conexão mantém o contexto do banco entre os lotes.
     foreach ($lote in [regex]::Split($sql, '(?im)^\s*GO\s*\r?$')) {
         if ([string]::IsNullOrWhiteSpace($lote)) {
             continue
@@ -46,9 +49,12 @@ try {
     if ($comando.ExecuteScalar() -isnot [DBNull]) {
         throw 'O banco de destino já existe. Este instalador é exclusivo para banco novo; nenhum arquivo foi aplicado.'
     }
+    # O ensaio interrompe a instalação antes da 007 e só pode usar um nome descartável gerado pelos testes.
     if ($BaseTeste12 -and $BancoDestino -notmatch '^SEV_TESTES_[a-f0-9]{32}$') {
         throw 'Base exclusiva para testes.'
     }
+    # A criação do banco ocorre antes da transação das migrações. Uma falha posterior pode deixar
+    # a estrutura inicial no servidor e requer conferência antes de outra tentativa.
     Executar-ArquivoSql 'migracoes\001_EstruturaInicial.sql'
     $conexao.ChangeDatabase($BancoDestino)
     $script:transacao = $conexao.BeginTransaction()
