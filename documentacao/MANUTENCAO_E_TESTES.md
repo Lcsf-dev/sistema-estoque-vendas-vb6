@@ -1,56 +1,89 @@
-# Manutenção e testes · SEV 1.3
+# 🛠️ Manutenção e testes · SEV 1.3
 
-[Início](../README.md) · [Atualização](#atualizacao) · [Recuperação](#recuperacao) · [Testes](#testes)
+[Início](../README.md) · [Instalação](#preparacao) · [Atualização](#atualizacao) · [Backup](#recuperacao) · [Suporte](#suporte) · [Testes](#testes) · [Resultados](#resultados) · [Pendências](#pendencias)
 
-## Preparação
+<a id="preparacao"></a>
 
-Execute os comandos na raiz do repositório, em PowerShell 7. Use o runtime VB6, ADO 2.8 e MSOLEDBSQL19 de 32 bits e uma instância SQL Server Express compatível com os scripts. O VB6 é necessário para compilar. O instalador local não redistribui componentes. Não altere proteções do Windows.
+## ⚙️ Preparação e instalação
 
-Para banco novo, use `banco-de-dados\Instalar-Banco.ps1`. Para banco existente, confirme que a base 1.2 inclui até 006, sem mudanças locais incompatíveis nas procedures. A atualização verifica objetos essenciais e registra 001, 003, 002, 004, 005 e 006 como linha de base. A data registrada é a conferência. Ela não comprova a data histórica de aplicação.
+Execute os comandos na raiz do repositório, em **PowerShell 7**, com uma conta Windows autorizada. Os ensaios usaram SQL Server Express 17. O cliente requer Windows, runtime VB6, ADO 2.8 e Microsoft OLE DB Driver 19 de 32 bits (`MSOLEDBSQL19`). A compilação requer o ambiente VB6 licenciado. O instalador não distribui esses componentes.
 
-### Compilar e configurar
+### Qual banco será usado?
 
-1. No Windows, instale o ambiente VB6 licenciado, confira a referência **Microsoft ActiveX Data Objects 2.8 Library** e o provedor x86. A instância usada nos ensaios foi SQL Server Express 17.
-2. Crie `compilacao` na raiz caso ainda não exista. Abra [SistemaEstoqueVendas.vbp](../codigo-fonte/SistemaEstoqueVendas.vbp) e use o menu **File → Make SistemaEstoqueVendas.exe**. Os caminhos do projeto são relativos. Preserve os pares `.frm` e `.frx`.
-3. Confira [sev.exemplo.ini](../sev.exemplo.ini). Se necessário, copie o modelo para `compilacao\sev.ini`, sem substituir uma configuração local. Preencha `Servidor`, `Instancia` e `Nome`. O executável lê o arquivo ao lado dele. Na IDE, confira a configuração na pasta do projeto antes de pressionar F5.
-4. Execute `.\Instalar-SEV.ps1`. O instalador verifica os componentes de 32 bits, copia a aplicação para `%LOCALAPPDATA%\Programas\SEV\1.3` e cria o atalho **SEV 1.3**. Se encontrar o executável ou atalho de destino, ele interrompe a instalação. Use `-Destino` e `-PastaAtalho` para uma instalação paralela.
+**`SEV_DB` e `SEV_DB_1.3` são nomes distintos.** A versão efetiva depende do esquema instalado. Trocar o nome no arquivo de configuração apenas muda o destino da conexão.
 
-### Banco novo
+| Ponto de entrada | Destino e comportamento |
+|---|---|
+| [Instalar-Banco.ps1](../banco-de-dados/Instalar-Banco.ps1) | Cria `SEV_DB_1.3` por padrão. Substitui `SEV_DB` pelo destino nos lotes em memória, inclusive no procedimento de backup. Recusa um destino existente. |
+| [InstalarBanco.sql](../banco-de-dados/InstalarBanco.sql) | No modo SQLCMD, inclui os scripts originais, que usam o nome histórico `SEV_DB`. A estrutura inicial recusa um banco com tabelas de usuário. Use apenas em instalação nova. |
+| [Atualizar-Banco.ps1](../banco-de-dados/Atualizar-Banco.ps1) | Exige `-BancoDestino` e `-PastaBackup`. Aplica a 007 à base 006 indicada, sem criar ou renomear bancos. |
+| [Aplicativo](../codigo-fonte/modulos/modConexao.bas) | Sem `sev.ini`, conecta a `.\SQLEXPRESS` e `SEV_DB_1.3`. Se o arquivo existir, preencha todos os campos. Para uma instalação SQLCMD em `SEV_DB`, use `Nome=SEV_DB`. |
 
-Na raiz do repositório, execute `./banco-de-dados/Instalar-Banco.ps1`. O padrão é `.\SQLEXPRESS` e `SEV_DB_1.3`, com autenticação Windows. O instalador recusa qualquer banco de destino já existente. Pode-se informar `-Servidor` e `-BancoDestino`. Ao usar outro nome, ajuste também a conexão do aplicativo.
+### Criar uma base nova
 
-O instalador PowerShell executa [001_EstruturaInicial.sql](../banco-de-dados/migracoes/001_EstruturaInicial.sql) antes de abrir a transação para as demais migrações. Se alguma falhar, o banco pode permanecer disponível para diagnóstico. Confira o [mapa de criação](ARQUITETURA_E_BANCO.md#mapa). O arquivo [InstalarBanco.sql](../banco-de-dados/InstalarBanco.sql) destina-se ao modo SQLCMD na raiz e usa o nome histórico `SEV_DB`. Para a instalação versionada, use o PowerShell.
+Para o destino padrão, execute o comando abaixo. Se a base já existir, confira o [fluxo de atualização](#atualizacao).
 
-Antes de abrir o aplicativo, confira as permissões de operação e a conexão descritas nos passos 4 a 6 da atualização. Siga o [guia do usuário](GUIA_DO_USUARIO.md) para cadastrar o primeiro administrador.
+```powershell
+.\banco-de-dados\Instalar-Banco.ps1 -Servidor '.\SQLEXPRESS' -BancoDestino 'SEV_DB_1.3'
+```
+
+O PowerShell executa [001_EstruturaInicial.sql](../banco-de-dados/migracoes/001_EstruturaInicial.sql) antes da transação das demais migrações. Em caso de erro, confira a base que pode ter permanecido para diagnóstico. Não reaplique a estrutura inicial. Consulte a [ordem das migrações](ARQUITETURA_E_BANCO.md#mapa).
+
+### Compilar e instalar o cliente
+
+1. Crie `compilacao` na raiz se necessário. Abra [SistemaEstoqueVendas.vbp](../codigo-fonte/SistemaEstoqueVendas.vbp), confira **Microsoft ActiveX Data Objects 2.8 Library** e selecione **File → Make SistemaEstoqueVendas.exe**. Gere o arquivo em `compilacao`.
+2. Confira [sev.exemplo.ini](../sev.exemplo.ini). Se necessário, copie o modelo para `compilacao\sev.ini` sem substituir uma configuração local. Ajuste `Servidor`, `Instancia` e `Nome`. Não grave credenciais. Antes de usar **F5** na IDE, confira a configuração na pasta do projeto.
+3. Execute `.\Instalar-SEV.ps1`. O [instalador do cliente](../Instalar-SEV.ps1) verifica os componentes de 32 bits, copia o executável para `%LOCALAPPDATA%\Programas\SEV\1.3` e cria o atalho **SEV 1.3**. Ele interrompe a instalação se encontrar o executável ou o atalho de destino. Use `-Destino` e `-PastaAtalho` para uma instalação paralela.
+4. Confira `sev.ini` ao lado do executável instalado. Se já existir, o instalador o preserva. Caso contrário, copia a configuração de origem ou o modelo. Verifique as permissões abaixo e siga o [primeiro acesso](GUIA_DO_USUARIO.md).
+
+### Permissões e conexão
+
+- Separe as contas de manutenção e operação. O administrador do banco deve mapear a conta Windows operacional para `sev_operacao`. Esse papel permite executar os procedimentos da aplicação sem conceder leitura direta das tabelas. Confira privilégios herdados e evite `sysadmin` para operação.
+- `sev_backup` concede execução de `dbo.usp_BackupCriar`. A operação também exige perfil Administrador no SEV e permissões SQL para backup e verificação.
+- O aplicativo exige criptografia. Com o servidor local `.`, aceita o certificado sem validar a cadeia. Em rede, use o nome DNS presente no certificado e uma cadeia confiável.
 
 <a id="atualizacao"></a>
 
-## Atualização de uma base 1.2
+## 🔄 Atualização da versão 1.2 para a 1.3
 
-1. Ensaie em cópia isolada, restaurada por um administrador. Preserve a instalação anterior e o arquivo de configuração. Confira os saldos, vendas, cadastros e caixas antes e depois. O script de testes testa a migração SQL em base descartável. O ensaio completo usa `-EnsaiarAtualizacao` e restaura o backup em outra base temporária.
-2. Resolva tentativas de venda antigas, feche o SEV em todas as estações e suspenda gravações. Use uma conta Windows de manutenção autorizada. No servidor, confirme a pasta de backup e a permissão de escrita da conta do serviço SQL. A consulta abaixo usa a pasta padrão da instância local.
-3. O exemplo pressupõe que o destino já se chama `SEV_DB_1.3`. Confirme o nome e a versão antes de executar. Em caso de renomeação, faça backup antes da troca e confira o banco referenciado por `dbo.usp_BackupCriar`. Execute apenas após autorizar a atualização do destino. O comando local abaixo usa criptografia obrigatória. A opção `-C` aceita o certificado da instância local. Em rede, remova essa opção e valide a cadeia e o nome DNS.
+### Antes da atualização
+
+1. Confirme que a base 1.2 contém as migrações até 006 e verifique alterações locais nos procedimentos. Ensaie em uma cópia isolada. Preserve a instalação anterior e o arquivo de configuração. Registre os saldos, vendas, cadastros e caixas para comparação.
+2. Resolva vendas pendentes, feche todas as estações e suspenda gravações. Confira a pasta de backup e a permissão de escrita da conta do serviço SQL Server.
+3. Confirme o nome real do banco e a definição de [`dbo.usp_BackupCriar`](../banco-de-dados/migracoes/003_Operacoes.sql). A 007 não redefine esse procedimento. Em uma base restaurada ou renomeada, o comando `BACKUP DATABASE` pode continuar apontando para a origem.
+
+### Executar a atualização autorizada
+
+O exemplo pressupõe uma base **já existente** chamada `SEV_DB_1.3`. Informe `SEV_DB` apenas se esse for o destino conferido. O parâmetro do atualizador aceita o nome versionado `SEV_DB_1.3` e identificadores simples sem ponto. `SEV_DB_1.2` não atende a essa validação. Para ensaiar uma cópia da 1.2, use um destino separado compatível com o script.
+
+O exemplo usa `sqlcmd` para consultar a pasta padrão da instância local. A opção `-N` exige criptografia e `-C` aceita o certificado local. Em rede, retire `-C` e valide o nome DNS e a cadeia.
 
 ```powershell
 $servidor = '.\SQLEXPRESS'
-$pasta = sqlcmd -S $servidor -E -N -C -b -h -1 -W -Q "SET NOCOUNT ON; SELECT CONVERT(nvarchar(500),SERVERPROPERTY('InstanceDefaultBackupPath'))"
-if ($LASTEXITCODE -ne 0 -or !$pasta -or $pasta -eq 'NULL') { throw 'Confira a pasta de backup.' }
-.\banco-de-dados\Atualizar-Banco.ps1 -Servidor $servidor -BancoDestino 'SEV_DB_1.3' -PastaBackup $pasta.Trim()
+$consulta = "SET NOCOUNT ON; SELECT CONVERT(nvarchar(500), SERVERPROPERTY('InstanceDefaultBackupPath'))"
+$pasta = sqlcmd -S $servidor -E -N -C -b -h -1 -W -Q $consulta
+if ($LASTEXITCODE -ne 0 -or !$pasta -or $pasta -eq 'NULL') {
+    throw 'Confira a pasta de backup.'
+}
+.\banco-de-dados\Atualizar-Banco.ps1 `
+    -Servidor $servidor `
+    -BancoDestino 'SEV_DB_1.3' `
+    -PastaBackup $pasta.Trim()
 ```
 
-O script usa autenticação Windows, `COPY_ONLY`, `CHECKSUM` e `RESTORE VERIFYONLY` antes da transação. Guarde o caminho anunciado. A verificação de mídia não substitui um ensaio de restauração. Se falhar, pare, confira o histórico e o erro. Nunca execute a estrutura inicial sobre a base existente. A migração aplica somente 007. Uma base já registrada como 007 é ignorada.
+O atualizador verifica objetos essenciais, cria backup com `COPY_ONLY` e `CHECKSUM` e executa `RESTORE VERIFYONLY` antes da transação. Guarde o caminho exibido. Se qualquer etapa falhar, interrompa a liberação e confira o erro e o histórico.
 
-4. O DBA deve associar a conta operacional Windows mapeada no banco a `sev_operacao`. A função permite executar as procedures da aplicação e não concede acesso direto a tabelas. Remova privilégios herdados indevidos em mudança separada e autorizada. A conta de instalação fica separada. `sev_backup` permite executar a procedure de backup e ainda exige perfil Administrador no aplicativo e direitos SQL para backup e verificação. Não conceda sysadmin à conta operacional.
-5. Abra `compilacao\SistemaEstoqueVendas.exe` ou execute `.\Instalar-SEV.ps1` para copiar o EXE e criar um novo atalho do usuário. Confira `sev.ini` ao lado do EXE. O padrão sem arquivo é `.\SQLEXPRESS` e `SEV_DB_1.3`. O exemplo aceita servidor, instância nomeada e banco, sem credenciais. Para rede, use o nome DNS presente no certificado, cadeia confiável e certificado válido no SQL Server. O aplicativo exige criptografia e só confia sem validar a cadeia ao usar ponto como servidor local. A confiança local limita a autenticação da identidade do servidor.
-6. Antes de liberar gravações, confira esquema 007 no diagnóstico, contagens e saldos. Execute `banco-de-dados/diagnostico/Conciliar.sql` no banco correto com leitor autorizado, sem escrita concorrente.
+A 007 registra a linha de base na ordem `001 → 003 → 002 → 004 → 005 → 006`. A data indica quando os scripts foram reconhecidos. Se `HistoricoMigracoes` já existe e a maior ordem é 7, o atualizador encerra sem reaplicar a versão. Outra ordem máxima interrompe a execução.
 
-## Retorno
+### Conferência e retorno
 
-Em falha antes do commit, confira se a transação foi revertida e mantenha a versão anterior. Após commit, preserve o esquema 007 e as vendas. Resolva pendências na 1.3 antes de testar o EXE anterior em cópia da base atualizada. A 1.2 não lê o arquivo de recuperação. Só retome com ela após validar os fluxos e a compatibilidade. Não reverta o banco por cima de vendas novas. Se precisar de restauração, preserve também o estado atual, restaure em outro banco e concilie os lançamentos posteriores com autorização e auditoria. Veja [backup e restauração](MANUTENCAO_E_TESTES.md#recuperacao).
+- **Antes de liberar gravações**, confira as permissões, o destino em `sev.ini` e o esquema 007 em **Diagnóstico**. Compare contagens e saldos. Execute [Conciliar.sql](../banco-de-dados/diagnostico/Conciliar.sql) com leitura autorizada e sem gravações concorrentes.
+- **Falha antes da confirmação** — Confira a reversão da transação e mantenha a instalação anterior.
+- **Após a confirmação** — Preserve o esquema 007 e as vendas novas. Resolva pendências na 1.3, pois a 1.2 não lê o arquivo de recuperação. Teste a versão anterior em cópia da base atualizada antes de retomar o uso. Se precisar restaurar, preserve também o estado atual e concilie os lançamentos posteriores com autorização e auditoria.
 
 <a id="recuperacao"></a>
 
-## Backup e restauração
+## 💾 Backup e restauração
 
 ### Criar backup
 
@@ -58,22 +91,22 @@ Entre como administrador e abra **Configurações e backup → Criar e verificar
 
 Aguarde a conclusão. O caminho completo é exibido na tela. O serviço SQL Server precisa ter acesso à pasta. O Explorer pode exigir privilégios administrativos para copiar o arquivo dessa pasta. A conta Windows que usa o aplicativo precisa de permissão de backup no banco.
 
-### Recuperar para conferência, preservando o banco principal
+### Restaurar em uma base separada
 
-Abra o PowerShell na raiz do projeto no computador do banco. Execute o script da pasta do projeto:
+Execute [Restaurar-SEV.ps1](../banco-de-dados/Restaurar-SEV.ps1) com um caminho absoluto acessível ao serviço SQL Server. O arquivo deve conter um único backup completo da origem esperada.
 
 ```powershell
 .\banco-de-dados\Restaurar-SEV.ps1 `
     -ArquivoBackup 'C:\caminho\SEV_DB_1.3_arquivo.bak'
 ```
 
-Substitua somente o caminho do `.bak` pelo arquivo real. O script cria um banco `SEV_Recuperado_DATA_HORA`, valida a origem, verifica o backup e executa `DBCC CHECKDB`. Não sobrescreve um banco de destino existente. No SSMS, confira as tabelas, os últimos registros e as datas. O aplicativo continua usando o SEV_DB_1.3 original.
+Substitua somente o caminho do `.bak` pelo arquivo real. O script valida a origem, verifica o backup, restaura em `SEV_Recuperado_yyyyMMdd_HHmmss` e executa `DBCC CHECKDB`. Não sobrescreve um banco de destino existente. No SSMS, confira as tabelas, os últimos registros e as datas. A configuração do aplicativo permanece a mesma.
 
-O arquivo deve estar acessível ao serviço SQL Server. Não é necessário que o PowerShell leia seu conteúdo: a leitura é feita pelo próprio SQL Server.
+O valor padrão de `-OrigemEsperada` é `SEV_DB_1.3`. Para um backup do nome histórico, acrescente `-OrigemEsperada 'SEV_DB'` e restaure em um novo destino. Confira o esquema e a origem usada pelo procedimento de backup. A verificação de mídia não substitui a restauração de teste.
 
-Para um backup anterior à mudança de nome, informe `-OrigemEsperada` com o nome registrado no arquivo e restaure em um novo destino para conferência. Verifique a versão do esquema e a referência na procedure de backup antes de usar a cópia. O nome de uma pasta ou de um arquivo não garante a versão do esquema.
+### Substituir o principal somente após a conferência
 
-### Substituir o principal após conferir
+> **Risco de perda de dados.** O procedimento abaixo substitui a base ativa. O destino deve ser `SEV_DB` ou `SEV_DB_1.3` e corresponder à origem esperada.
 
 Feche o SEV em todos os computadores. A substituição retorna o banco ao momento do backup e remove do banco ativo as alterações posteriores. O utilitário cria antes um backup preventivo do estado atual.
 
@@ -90,18 +123,20 @@ Depois da restauração, as sessões do aplicativo são removidas. Entre novamen
 
 Se o Windows impedir a execução de scripts por política da organização, solicite a execução ao administrador responsável. Este utilitário não muda a política de execução nem as proteções do sistema.
 
-## 🛠️ Sustentação
+<a id="suporte"></a>
+
+## 🩺 Diagnóstico e sustentação
 
 ### Triagem
 
-Anote horário, estação, tela, versão, ação e resultado esperado. No painel, abra Diagnóstico. O tempo medido inclui conexão, preparação ADO e consulta. Administradores podem abrir a pasta de suporte. O log `%LOCALAPPDATA%\SEV\suporte.log` gira ao atingir 1 MiB e conserva uma cópia. A escrita é de melhor esforço. O acesso direto à pasta depende das permissões do perfil Windows. Não encaminhe arquivos de pendência, tokens, senhas, dados pessoais ou backups em chamados públicos.
+Anote horário, estação, tela, versão, ação e resultado esperado. No painel, abra Diagnóstico. O tempo medido inclui conexão, preparação ADO e consulta. Administradores podem abrir a pasta de suporte. O arquivo de log `%LOCALAPPDATA%\SEV\suporte.log` é renomeado ao atingir 1 MiB. O sistema conserva uma cópia anterior em `suporte.log.1`. Uma falha na gravação do log pode deixar o incidente sem registro. O acesso direto à pasta depende das permissões do perfil Windows. Não encaminhe arquivos de pendência, tokens, senhas, dados pessoais ou backups em chamados públicos.
 
 ### Chamado simulado 1 — conexão perdida ao finalizar
 
 1. Pare a venda e mantenha o mesmo usuário, estação, perfil Windows e banco. Não exclua `venda_<id>.pendente`. Não refaça o pedido em outro terminal.
 2. Compare horário, rotina, etapa, código ADO/SQL e GUID no log. Quando o processo é encerrado abruptamente, pode haver apenas o arquivo pendente. A primeira linha identifica o banco e a segunda guarda a chave.
-3. Após restabelecer a conexão, use Finalizar ou reabra o PDV. A procedure de reconciliação aguarda a trava da venda. Se não existir registro, encerra a chave para recusar envios tardios. Não reenvia os dados.
-4. Para investigação autorizada, vincule `@Chave` como uniqueidentifier à consulta abaixo na base de origem. Execute também [a conciliação](../banco-de-dados/diagnostico/Conciliar.sql).
+3. Após restabelecer a conexão, use **Consultar venda [F9]** ou reabra o PDV. A procedure de reconciliação aguarda a trava da venda. Se não existir registro, encerra a chave para recusar envios tardios. Não reenvia os dados.
+4. Para investigação autorizada, vincule `@Chave` como `uniqueidentifier` à consulta abaixo na base de origem. Execute também [a conciliação](../banco-de-dados/diagnostico/Conciliar.sql).
 
 ```sql
 SELECT VendaID, NumeroVenda, Status, TotalVenda,
@@ -118,33 +153,43 @@ Execute a conciliação sem lançamentos concorrentes. Use venda, produto e orig
 
 ### Chamado simulado 3 — falha ao abrir o painel
 
-Confira a instância e o nome do banco em `sev.ini`, serviço, driver x86, certificado, versão do esquema e permissão de execução. Se a causa for base 006, mantenha os operadores na instalação anterior até concluir a [atualização](MANUTENCAO_E_TESTES.md#atualizacao). Valide o esquema e o painel antes de liberar o PDV.
+Confira a instância e o nome do banco em `sev.ini`, serviço, driver x86, certificado, versão do esquema e permissão de execução. Se a causa for base 006, mantenha os operadores na instalação anterior até concluir a [atualização](#atualizacao). Valide o esquema e o painel antes de liberar o PDV.
 
 <a id="testes"></a>
 
 ## 🧪 Testes automatizados
 
-Execute `./banco-de-dados/testes/Executar-Testes.ps1` a partir do repositório. Pode informar `-Servidor '.\SQLEXPRESS'`. São usados apenas dados fictícios num banco novo cujo nome começa com `SEV_TESTES_` e termina com um GUID.
+O [script de integração](../banco-de-dados/testes/Executar-Testes.ps1) usa uma base `SEV_TESTES_<GUID>` com dados fictícios. A opção interna `-BaseTeste12` instala até 006 antes da atualização. Os [testes de serviço](../banco-de-dados/testes/TestarValidacoesServico.sql) criam uma sessão por tentativa, conferem os erros de nome, preço e duração e desfazem a transação.
 
-O script instala até a 006 e testa a atualização para a 007 com dados fictícios. Uma falha lança uma exceção e encerra com erro. A limpeza no bloco `finally` remove exclusivamente o banco criado pelo script de testes. Use `-ConservarBanco` para inspecionar o resultado no SSMS.
-
-As credenciais são fictícias. Os testes de serviço em [TestarValidacoesServico.sql](../banco-de-dados/testes/TestarValidacoesServico.sql) criam uma sessão e desfazem cada tentativa dentro da própria transação. A derivação de senha no VB6 é uma verificação separada.
-
-### Cobertura da versão 1.3
-
-O script de testes reserva a opção `-BaseTeste12` para bancos `SEV_TESTES_<GUID>`, popula a base anterior e aplica o SQL 007 dentro de uma transação. Valida preservação do estoque, permissões, reconciliação, bloqueio concorrente, identidade do operador e divergência de conteúdo. O modo padrão não chama o atualizador com backup. O ensaio gráfico do executável é separado. Confira os [resultados desta revisão](#resultados).
+### Modo padrão
 
 ```powershell
-.\banco-de-dados\testes\Executar-Testes.ps1 -Servidor '.\SQLEXPRESS' -EnsaiarAtualizacao -MedirConsultas
+.\banco-de-dados\testes\Executar-Testes.ps1 -Servidor '.\SQLEXPRESS'
 ```
 
-`-EnsaiarAtualizacao` usa a pasta de backup da instância, testa a reexecução e restaura a cópia em `SEV_RESTAURACAO_<GUID>`. Essa cópia é removida após o teste. O arquivo de backup de teste fica no servidor para limpeza controlada. `-MedirConsultas` habilita Query Store exclusivamente na base descartável e resume as instruções de painel e paginação. A coleta opcional usa STRING_AGG e requer SQL Server 2017 ou mais recente.
+Aplica a 007 em uma transação e valida regras de operação, autorização, concorrência e recuperação. Uma falha interrompe a execução. O bloco `finally` remove a base criada. Para inspecioná-la no SSMS, use `-ConservarBanco` e planeje a remoção posterior.
 
-O relatório por período usa a data do servidor. A suíte confere duas vendas finalizadas no total de R$ 50,00, incluindo uma com pagamento dividido. Após o cancelamento, só deve restar o serviço de R$ 15,00. Se o ensaio atravessar a meia-noite do servidor, confira as datas antes de interpretar uma divergência. A verificação da auditoria exige os dois nomes na alteração da mesma categoria.
+### Atualização, restauração e medição
+
+```powershell
+.\banco-de-dados\testes\Executar-Testes.ps1 `
+    -Servidor '.\SQLEXPRESS' `
+    -EnsaiarAtualizacao `
+    -MedirConsultas
+```
+
+| Opção | O que acrescenta |
+|---|---|
+| `-EnsaiarAtualizacao` | Executa o atualizador com backup, testa a reexecução e restaura em `SEV_RESTAURACAO_<GUID>`. A cópia é removida ao final. O arquivo de backup fica no servidor para limpeza controlada. |
+| `-MedirConsultas` | Ativa o Query Store apenas na base de teste e resume consultas de painel e paginação. Usa `STRING_AGG` e requer SQL Server 2017 ou superior. |
+
+A suíte confere duas vendas finalizadas no total de R$ 50,00, uma com pagamento dividido. Após o cancelamento, resta o serviço de R$ 15,00. O relatório usa a data do servidor. Se o ensaio atravessar a meia-noite, confira as datas antes de interpretar divergências. A auditoria precisa mostrar os nomes anterior e novo na mesma alteração de categoria.
 
 <a id="resultados"></a>
 
-## Resultados de 29/12/2026
+## ✅ SEV 1.3 · Resultados registrados em 29/12/2026
+
+O modo padrão passou em **45 verificações** e o completo em **47**. Os modos compartilham cenários. A execução completa terminou com `INTEGRAÇÃO SQL CONCLUÍDA`. As bases temporárias foram removidas. A compilação e os ensaios do executável foram realizados separadamente da suíte SQL.
 
 | Verificação | Evidência da revisão |
 |---|---|
@@ -155,18 +200,39 @@ O relatório por período usa a data do servidor. A suíte confere duas vendas f
 | Operações | Venda mista de R$ 35, troco de R$ 30 no cenário de pagamento dividido, serviço sem baixa, estoque insuficiente, cancelamento, estorno, fechamento, autorização, auditoria e paginação passaram. |
 | Concorrência e diagnóstico | A reconciliação aguardou a transação e recuperou a venda. A repetição não duplicou a venda. As consultas de estrutura, vendas e conciliação executaram na base temporária. |
 
-A suíte passou em 45 verificações no modo padrão e em 47 no ensaio completo. Os dois modos compartilham cenários. A execução final com `-EnsaiarAtualizacao -MedirConsultas` terminou com a mensagem `INTEGRAÇÃO SQL CONCLUÍDA`. As bases temporárias foram removidas. A coleta do Query Store serve como amostra local. Os testes abaixo descrevem ensaios anteriores. Nesta revisão, o ensaio do aplicativo cobriu o primeiro acesso e a abertura do painel. A inspeção visual completa das 13 telas pertence à etapa anterior.
+<a id="pendencias"></a>
 
-## Evidências anteriores da versão 1.3
+## 📋 Verificações manuais pendentes
 
-- Compilação VB6 com sucesso. Os recursos binários contêm imagens de 16, 32 e 48 px.
-- Instalação nova em banco temporário com 19 tabelas, 48 procedures, 5 triggers, 1 view e zero usuários. O primeiro acesso criou o administrador fictício. O PDV bloqueou a finalização sem caixa.
-- O script de testes aplicou a base até 006 e cadastrou dados de teste. O atualizador gerou backup com checksum, verificou a mídia, aplicou 007 e ignorou a reexecução. A restauração em outra base passou por DBCC CHECKDB e preservou o saldo. Corrigida uma conexão ociosa que impedia remover a cópia do ensaio.
-- Testes SQL concluídos com sessão, permissões, operador diferente, conteúdo diferente, chave encerrada, trava concorrente, recuperação após commit, venda mista, estorno por meio de pagamento, paginação, caixa, auditoria, rowversion e conciliação.
-- Instalação com atalho em pasta de teste, configuração local, acesso, mostrar/ocultar senha, painel e diagnóstico conferidos em área de trabalho isolada. Inspeção das capturas das 13 telas. Nas 11 janelas secundárias, o ensaio verificou ESC, limites e interseções dos controles de entrada em janela normal e maximizada. Em Categorias, recusar o descarte em Novo manteve a edição. Confirmar em ESC fechou a janela.
-- No ensaio externo ao script de testes, o executável operou apenas em `SEV_TESTES_<GUID>` com pasta de pendências isolada. Foram introduzidas pausas temporárias somente na procedure da base descartável, antes de iniciar a transação e logo após o commit, antes da resposta. O processo foi encerrado com a chave persistida. Ao reabrir, a primeira tentativa foi encerrada sem venda e a segunda recuperou a venda finalizada. A consulta por chave retornou respectivamente zero e uma venda. As pausas foram removidas. Não se simulou falta de energia ou falha de disco.
+Na etapa mais recente, o ensaio do aplicativo cobriu o primeiro acesso e a abertura do painel. Para concluir a revisão da interface e dos fluxos após a refatoração, use uma cópia isolada.
 
-### Planos de execução
+- [ ] Conferir as 13 telas em janela normal e maximizada, nas escalas de 100%, 125% e 150%. Verificar marca, foco, tabulação, Esc, descarte, barra de tarefas, Alt+Tab e outros monitores.
+- [ ] Revalidar o acesso de usuários existentes, a exibição da senha, os perfis, os cinco cadastros comerciais, usuários, configurações, diagnóstico e painel sem movimento.
+- [ ] Conferir caixa, previsão de estoque, pesquisa, [atalhos por tela](GUIA_DO_USUARIO.md#interface-e-teclado), venda mista, pagamentos parciais, troco, estorno, detalhes da venda e CSV.
+- [ ] Simular encerramento antes e depois do `COMMIT`. Retomar com o mesmo usuário e conferir uma única venda por chave. Ensaiar separadamente o retorno à versão anterior.
+
+## 🗂️ Evidências históricas
+
+### Ensaios anteriores da versão 1.3
+
+- **Instalação** — Base nova com 19 tabelas, 48 procedimentos, 5 gatilhos, 1 visão e zero usuários. O PDV bloqueou a finalização sem caixa. O ensaio de restauração com `DBCC CHECKDB` preservou o saldo. Uma conexão ociosa que impedia remover a cópia foi corrigida.
+- **Interface** — Foram conferidos o atalho, a configuração local, a visibilidade da senha, o painel e o diagnóstico. Houve inspeção de capturas das 13 telas. Nas 11 janelas secundárias, foram verificados Esc, limites e sobreposições em janela normal e maximizada. Em Categorias, recusar o descarte manteve a edição. O ambiente visual registrado foi de 2.560 × 1.440 a 100%. Os recursos incluíam ícones de 16, 32 e 48 pixels.
+- **Interrupção da venda** — Em uma base descartável com pasta de pendências isolada, pausas temporárias permitiram encerrar o processo antes da transação e depois do `COMMIT`, antes da resposta. Ao reabrir, a primeira chave foi encerrada sem venda e a segunda recuperou uma única venda. As pausas foram removidas.
+
+### Validação de 18/09/2026
+
+Os ensaios usaram `SEV_QA_20260918` e `SEV_RESTAURACAO_QA_20260918`. Nenhum cadastro fictício foi gravado no `SEV_DB` principal. Naquela versão, a verificação de integridade da base principal passou com 17 tabelas, 45 procedimentos e 5 gatilhos. A tela de acesso abriu sem usuários ou vendas cadastrados.
+
+| Área | Evidência histórica |
+|---|---|
+| Cliente | Compilação, acesso ADO de 32 bits, parâmetros opcionais e registros desconectados. A derivação PBKDF2 do VB6 coincidiu com o resultado de `hashlib` do Python. |
+| Interface | Abertura das telas comerciais e administrativas, edição com `rowversion`, pesquisa por código de barras e inspeção do painel e do PDV no VB6. |
+| Venda | Eventos do VB6 transmitiram XML como `NVARCHAR(MAX)`. Produto de R$ 20,00 e serviço de R$ 15,00, com dinheiro e Pix. Só o produto teve baixa. Repetição, cancelamento, troco e estorno foram conferidos. |
+| Concorrência | Duas vendas disputaram a última unidade em caixas distintos. Uma foi aceita, a outra recusada e o saldo terminou em zero. |
+| Caixa e permissões | Suprimento, sangria e rejeição de retirada excessiva. Fechamento com diferença proposital de −R$ 1,00 e com diferença zero no VB6. O vendedor teve ações administrativas recusadas e a sessão encerrada perdeu acesso. |
+| Recuperação | Backup criado no VB6, verificado e restaurado em outra base. `DBCC CHECKDB` terminou sem erro. |
+
+### Amostras históricas de desempenho
 
 Medição local com `SET STATISTICS XML ON` em tabela temporária de sessão no tempdb, chave primária agrupada em ProdutoID, 10.000 produtos ativos com nomes de Produto 0000 a Produto 9999, sem índice em Nome. Ordenação por Nome e ProdutoID.
 
@@ -176,55 +242,17 @@ Medição local com `SET STATISTICS XML ON` em tabela temporária de sessão no 
 | TOP (1000) sem filtro textual | 1.000 | 10.000 | 65 |
 | OFFSET 9000 e FETCH NEXT 500 | 500 | 10.000 | 65 |
 
-Todos os planos incluíram Clustered Index Scan e Sort. A amostra simplificada não representa a distribuição real, outras colunas nem a carga de gravações. Nenhum índice de desempenho foi adicionado. Antes de propor um índice, reproduzir a carga em base de testes representativa e comparar leituras, CPU, tempo e custo de manutenção.
+Todos os planos incluíram Clustered Index Scan e Sort. A amostra simplificada não representa a distribuição real, outras colunas nem a carga de gravações. Nenhum índice de desempenho foi adicionado. Antes de propor um índice, reproduza a carga em uma base representativa e compare leituras, CPU, tempo e custo de manutenção.
 
 Em coleta separada com Query Store na base descartável do script de testes, a consulta diária do painel sem vendas teve uma execução de 76 microssegundos e zero leituras lógicas. A consulta paginada de vendas teve duas execuções, uma linha por página, cinco leituras lógicas e 178 microssegundos em média. São amostras pequenas, sem comparação de ganho ou extrapolação de carga.
 
-### Conferência complementar em cópia isolada
+## ⚠️ Limites da validação
 
-- Verificar marca, foco, tabulação, ESC e descarte nas 13 telas em janela e maximizadas, com escala de 100%, 125% e 150%. Conferir barra de tarefas e Alt+Tab.
-- Validar acesso inicial e existente, visibilidade da senha, perfis, cinco cadastros, usuários, configurações, diagnóstico e painel sem movimento.
-- Conferir caixa, previsão de estoque, pesquisa, F2/F3/F4/F9, venda mista, pagamentos parciais, troco, estorno, detalhes da venda e CSV.
-- Simular encerramento antes e depois do commit, retomar com o mesmo usuário e conferir uma única venda por chave. Validar em separado o retorno à versão anterior.
+Não houve operação comercial em produção, teste prolongado de carga, simulação de falta de energia ou falha de disco, nem revisão independente de segurança. Os ensaios com dados fictícios não comprovam integração bancária, emissão fiscal ou compatibilidade com periféricos.
 
-## Histórico de 18/09/2026
+O Smart App Control bloqueou uma compilação de teste anterior. A validação prosseguiu dentro do VB6 sem alterar as proteções do Windows. A execução de novos binários depende das políticas de confiança e assinatura da máquina. Se a política bloquear um script, solicite apoio ao administrador.
 
-### Ambiente e método
-
-Visual Basic 6, referência ADO 2.8, driver MSOLEDBSQL19 de 32 bits e SQL Server Express 17. Testes executados em SEV_QA_20260918. Restauração ensaiada em SEV_RESTAURACAO_QA_20260918. Nenhum cadastro fictício foi gravado no SEV_DB principal.
-
-### Resultados confirmados
-
-- Compilação da versão final sem erros.
-- Derivação PBKDF2 produzida no VB6 comparada com hashlib do Python: resultado idêntico.
-- Acesso e sessão via ADO 32 bits. Parâmetros opcionais e recordset desconectado.
-- Cadastro e edição pela tela, incluindo rowversion.
-- Carga das telas de clientes, fornecedores, produtos, serviços, usuários, configurações, estoque, consultas e caixa.
-- Pesquisa de produto por código de barras na tela do PDV.
-- Venda mista real pela rotina de eventos VB6; XML parametrizado transmitido como NVARCHAR(MAX).
-- Produto R$ 20 + serviço R$ 15: total R$ 35. Somente o produto baixa estoque.
-- Pagamento em dinheiro + PIX e troco calculados corretamente.
-- Repetição da chave da venda não duplica registros.
-- Venda somente de serviço mantém estoque inalterado.
-- Rejeição de estoque insuficiente, desconto não permitido, soma de pagamentos incorreta e venda com caixa fechado.
-- Cancelamento repõe produtos e estorna valores. Repetição é recusada.
-- Suprimento, sangria e recusa de retirada acima do dinheiro disponível.
-- Fechamento calculou diferença negativa de R$ 1 em cenário proposital e diferença zero pelo fluxo VB6.
-- Edição com rowversion antiga recusada. Auditoria registra valores anteriores.
-- Vendedor impedido de alterar cadastros e estoque. Sessão encerrada não permite consulta autenticada.
-- Duas vendas concorrentes da última unidade, em caixas diferentes: uma aceita, uma recusada, saldo final zero.
-- Backup criado pelo VB6, verificado e restaurado em banco separado; DBCC CHECKDB concluído sem erro.
-- Revisão visual do menu/painel e PDV em execução dentro do VB6.
-
-### Limitações da validação
-
-Não houve operação real de loja, integração bancária, periféricos ou emissão fiscal — essas integrações estão fora do escopo. Não foi feito teste de carga prolongado, queda de energia ou revisão independente de segurança. As rotinas críticas foram exercitadas com dados fictícios. Isso não substitui a conferência operacional inicial pelo responsável da loja.
-
-O Smart App Control bloqueou uma versão do executável de QA. A execução do fonte dentro do ambiente VB6 permitiu continuar a validação, sem mudar proteções do Windows. A liberação de um EXE novo depende das políticas de confiança/assinatura da máquina.
-
-O ambiente principal daquela versão passou por `DBCC CHECKDB` com 17 tabelas, 45 procedimentos e 5 gatilhos. A instalação abriu a tela de acesso sem usuários ou vendas cadastrados.
-
-## Contribuição
+## 🤝 Contribuição
 
 Use uma ramificação curta por mudança. Preserve Windows-1252 e CRLF nos fontes VB6, UTF-8 nos documentos e scripts SQL e os recursos binários do designer. Faça commits por responsabilidade e guarde configurações, dados, backups, credenciais e executáveis fora do Git.
 

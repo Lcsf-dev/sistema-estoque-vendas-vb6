@@ -1,67 +1,101 @@
-# Guia do usuário · SEV 1.3
+# 👤 Guia do usuário · SEV 1.3
 
-[Início](../README.md) · [Perfis](#perfis) · [Teclado](#interface-e-teclado)
+[Início](../README.md) · [Perfis](#perfis) · [Caixa](#caixa) · [Venda](#venda) · [Falhas](#falhas) · [Atalhos](#interface-e-teclado)
 
-## Começar
+## 🚀 Primeiro acesso
 
 1. Abra o atalho **SEV 1.3** e confira o estado da conexão.
-2. No primeiro acesso, informe seu nome, um nome de usuário e uma senha de **8 a 128 caracteres**. Confirme a senha e clique em **Criar administrador**. Não existe senha padrão.
-3. Em **Configurações e backup**, informe o nome do estabelecimento e os limites de desconto dos perfis. Os limites iniciais são zero. Estoque negativo fica desabilitado.
-4. Cadastre categorias e fornecedores. Depois produtos, serviços e clientes.
-5. Em **Entrada / ajuste de estoque**, registre a quantidade inicial de cada produto, com motivo. Serviços não têm estoque.
-6. Em **Abrir / movimentar / fechar caixa**, selecione o terminal principal e informe o dinheiro inicial.
-7. Em **PDV**, escolha produto ou serviço, pesquise por nome ou código de barras, selecione o resultado, informe a quantidade e clique em **Adicionar**.
-8. Informe os pagamentos. **Valor do pagamento (R$)** é o valor aplicado ao total; **Valor recebido** é o dinheiro entregue. Em uma venda de R$ 35,00 paga com R$ 50,00 em dinheiro, o troco é R$ 15,00. Em PIX/cartão o recebido é preenchido pelo sistema com o valor do pagamento.
-9. Clique em **Finalizar venda**. Após a confirmação, use **Nova venda**.
-10. Ao encerrar o dia, confira fisicamente o dinheiro e feche o caixa. A tela informa a diferença entre o saldo esperado e o contado.
+2. Em uma base sem usuários, informe nome, usuário e senha de **8 a 128 caracteres**. Confirme a senha e selecione **Criar administrador**. Não há senha padrão.
+3. Em **Configurações e backup**, informe o estabelecimento e defina os limites de desconto por perfil. A configuração inicial usa desconto máximo zero e desabilita o estoque negativo.
+4. Cadastre categorias e fornecedores antes dos produtos. Inclua os serviços e clientes.
+5. Em **Entrada / ajuste de estoque**, registre a quantidade inicial de cada produto e o motivo. Abra o caixa antes de vender.
 
-## Painel e navegação
+O painel mostra os últimos sete dias e as vendas recentes. Se houver falha, abra **Diagnóstico** e anote o horário e a versão da estrutura do banco para o suporte.
 
-O painel mostra os indicadores dos últimos sete dias e as vendas recentes. Use os atalhos para abrir caixa, estoque, histórico ou PDV. Em caso de falha, teste a conexão e anote a versão da estrutura e o horário para o suporte.
+<a id="perfis"></a>
 
-## Uso dos cadastros
+## 🔐 Perfis e permissões
 
-Clique em um registro da lista para editar; **Novo** (ou **Limpar**, em serviços) inicia outra inclusão. **Ativar / desativar** preserva o histórico. Se outro operador alterar o registro, a gravação é recusada e você deve pesquisar novamente.
-
-Nas pesquisas são mostrados até 500 cadastros. Refine o texto para encontrar outros registros. As listas auxiliares de clientes/categorias/fornecedores também usam esse limite. Consultas operacionais detalhadas mostram até 1000 linhas. Os resumos e totais consideram o período completo. A exportação contém o resultado da consulta exibida. Quantidades são unidades inteiras. Venda fracionada não faz parte desta versão. O carrinho comporta 200 linhas e 20 pagamentos.
-
-O leitor de código de barras pode preencher o campo de pesquisa como um teclado. Enter pesquisa. Selecione o resultado e clique em Adicionar. O sistema não cobra PIX nem cartão: registra uma operação cujo recebimento é conferido pelo operador.
-
-## Movimentar o caixa
-
-Para acrescentar dinheiro, escolha **Suprimento**. Para retirar, escolha **Sangria**. Informe valor e motivo, confirme o lançamento e atualize o resumo. Confira o dinheiro físico separadamente de PIX e cartões. No fechamento, informe a quantia contada e investigue diferenças antes de encerrar o turno.
-
-## Perfis
-
-| Perfil | Permissões |
+| Perfil | Acesso |
 |---|---|
-| Administrador | Todos os módulos, usuários, configurações e backup |
-| Gerente | Cadastros, estoque, caixa, vendas, cancelamento e consultas |
-| Vendedor | Vendas, seu caixa e consultas permitidas. Sem alteração de cadastros, usuários ou configurações |
+| Administrador | Todos os módulos, inclusive usuários, configurações e backup |
+| Gerente | Cadastros comerciais, estoque, caixa, vendas, cancelamento e consultas |
+| Vendedor | Vendas, operações no próprio caixa e consultas permitidas. Sem edição dos cadastros, ajustes de estoque ou acesso à auditoria |
 
-O limite de desconto é configurado por perfil. Cada caixa pertence ao usuário que o abriu. Gerente/administrador pode intervir. O SQL Server valida a sessão e as permissões nas procedures. Administradores do Windows/SQL Server continuam tendo acesso administrativo direto ao banco. Os perfis do aplicativo não substituem essas permissões.
+Cada caixa pertence ao usuário que o abriu. Gerentes e administradores podem intervir. O SQL Server valida a sessão e as permissões da operação. Os privilégios administrativos do servidor são independentes dos perfis do SEV.
 
-## Recuperação de falhas
+## 🗂️ Cadastros e estoque
 
-- Após falha, use **Consultar venda [F9]** ou reabra o PDV com o mesmo usuário para consultar a tentativa. Se já existir venda, não repita. Se não houver registro, confira os dados e confirme uma nova tentativa. ESC preserva a pendência.
-- Se fechar o programa ou iniciar outra venda, consulte primeiro o histórico para confirmar o resultado. O carrinho não é persistido após encerrar o programa.
-- Uma rejeição por preço atualizado exige conferir o cadastro e iniciar novamente o carrinho, após consultar o histórico. Os preços são recalculados no servidor.
-- Para cancelar, use **Histórico**, informe o código interno da venda, escolha um caixa aberto e descreva o motivo. A devolução real de PIX/cartão é feita externamente. O caixa precisa ter dinheiro para a parte em espécie.
+- **Editar** — Selecione o registro na lista. Se outro operador já tiver alterado a versão, pesquise novamente e confira os dados antes de salvar.
+- **Incluir** — Use **Novo** ou, em Serviços, **Limpar**. A inativação preserva o histórico e permite reativar o registro.
+- **Pesquisar** — As pesquisas comerciais e listas auxiliares de clientes, categorias e fornecedores retornam até 500 registros. Refine a busca quando necessário.
+- **Ajustar estoque** — Selecione o produto, escolha entrada ou saída, informe uma quantidade inteira positiva e justifique o movimento. Confira o saldo previsto antes de gravar. Serviços não movimentam estoque.
 
-## Backup e restauração
+<a id="caixa"></a>
 
-Crie o backup em **Configurações e backup**. O caminho aparece na tela. A pasta padrão pertence ao serviço SQL Server. Guarde cópias em outro dispositivo com as permissões necessárias. Um backup somente no mesmo disco não protege contra falha do disco.
+## 💵 Movimentar o caixa
 
-Veja [como recuperar a base](MANUTENCAO_E_TESTES.md#recuperacao). A restauração normalmente cria um banco separado para conferência. Substituir o principal exige confirmação explícita e backup preventivo.
+1. Em **Abrir / movimentar / fechar caixa**, selecione o terminal e informe o dinheiro inicial.
+2. Para acrescentar dinheiro, escolha **Suprimento**. Para retirar, escolha **Sangria**. Informe o valor e o motivo, confirme o lançamento e atualize o resumo.
+3. No fechamento, conte o dinheiro físico separadamente de Pix e cartões. Informe a quantia contada e confira a diferença em relação ao saldo esperado antes de encerrar o turno.
 
-## Limites do escopo
+<a id="venda"></a>
 
-Sem emissão fiscal, NFC-e, impressão, TEF, API bancária, PIX real, integração externa ou ordem de serviço. Os valores registrados dependem da conferência do operador. A versão foi validada com dados fictícios em banco separado. Confira o fluxo operacional da sua loja antes de iniciar registros reais.
+## 🛒 Venda no PDV
 
-## Interface e teclado
+1. No painel, use **Nova venda** ou **F9**. Escolha o caixa e, se necessário, o cliente.
+2. Escolha produto ou serviço. Pesquise pelo nome ou, para produtos, pelo código de barras. Um leitor que emula o teclado pode preencher o campo de busca. **Enter** pesquisa nesse campo.
+3. Selecione o resultado, informe a quantidade inteira e clique em **Adicionar**. O carrinho admite até 200 linhas. Aplique o desconto dentro do limite do perfil.
+4. Adicione até 20 pagamentos. A soma dos valores aplicados precisa coincidir com o total da venda.
+5. Confira o total, selecione **Finalizar venda** e confirme. Depois de receber a confirmação, use **Nova venda** para o próximo atendimento.
 
-Maximize a janela para ampliar a área das listas e campos. O painel aumenta fontes e espaçamentos com limite. Os controles continuam nativos do VB6. F2 salva cadastros, F3 pesquisa, F4 inicia novo cadastro ou adiciona item no PDV. F9 abre o PDV no painel e finaliza a venda dentro do PDV, mantendo a confirmação existente. Tab percorre os campos. ESC fecha a janela secundária e pede confirmação para descartar edições. A troca de cadastro também protege campos alterados.
+**Exemplo de troco** — Em uma venda de R$ 35,00 paga com uma nota de R$ 50,00, informe R$ 35,00 em **Valor do pagamento** e R$ 50,00 em **Valor recebido**. O troco é R$ 15,00. Para Pix e cartões, o sistema usa o valor aplicado como recebido. Confira o recebimento no meio de pagamento antes de registrá-lo.
 
-Em Histórico, escolha o tipo de consulta e o período e pressione F3. Vendas, estoque, caixa e auditoria exibem até 1.000 linhas por página. O CSV exporta a página atual com os valores completos. Ao alterar filtros, pesquise novamente. Selecione uma venda e clique em Ver itens / pagamentos para conferir a composição. Para totais do período todo, escolha RESUMO. Use um intervalo sem lançamentos simultâneos ao comparar páginas.
+<a id="falhas"></a>
 
-O visual foi avaliado em 2560 × 1440 com escala de 100%. Outras escalas de DPI e monitores não foram verificadas. O PDV utiliza uma janela mínima de aproximadamente 1120 × 800 pixels lógicos para preservar a legibilidade.
+## 🔄 Se a confirmação da venda falhar
+
+**Não refaça a cobrança enquanto houver dúvida.** Use **Consultar venda [F9]** ou reabra o PDV com o mesmo usuário, na mesma estação, perfil do Windows e banco. A consulta verifica a tentativa anterior pela chave gravada. Fechar a tela com **Esc** preserva a pendência.
+
+| Resultado | Como proceder |
+|---|---|
+| Venda localizada | Confira o número e a situação no histórico. Se estiver cancelada, confira o estorno. |
+| Tentativa encerrada sem venda | Revise os itens e pagamentos antes de confirmar uma nova tentativa. Ao sair do programa, o carrinho é perdido. |
+| Consulta indisponível | Mantenha a pendência e siga a [triagem de suporte](MANUTENCAO_E_TESTES.md#suporte). |
+
+O servidor recalcula os preços. Se houver rejeição por divergência, confira o histórico e o cadastro antes de remontar o carrinho.
+
+## 📊 Histórico, relatórios e cancelamento
+
+- Escolha o tipo e o período e pressione **F3**. Pesquise novamente ao mudar os filtros. Vendas, estoque, caixa e auditoria exibem até 1.000 linhas por página. Evite lançamentos simultâneos ao comparar páginas.
+- Selecione uma venda e clique em **Ver itens / pagamentos**. O CSV contém os valores completos da página atual. Para totais do período, escolha **RESUMO**.
+- Para cancelar, informe o código interno da venda, escolha um caixa aberto e descreva o motivo. É preciso saldo para o estorno em dinheiro. O sistema repõe os produtos e registra os movimentos inversos. A devolução de Pix e cartão é externa.
+
+<a id="interface-e-teclado"></a>
+
+## ⌨️ Atalhos por tela
+
+Use as teclas de função sem modificadores. O comando precisa estar habilitado. No PDV, a finalização exige caixa selecionado, itens no carrinho e pagamentos que somem o total.
+
+| Tela ou situação | Tecla | Ação |
+|---|---|---|
+| Painel | **F9** | Abre o PDV pelo botão **Nova venda** |
+| PDV com **Finalizar venda** | **F9** | Solicita confirmação da venda |
+| PDV com **Consultar venda** | **F9** | Consulta a tentativa pendente sem reenviar a venda |
+| Demais telas | **F9** | Sem ação atribuída |
+| Categorias, clientes, fornecedores, produtos e serviços | **F2**, **F3**, **F4** | Salvar, pesquisar e iniciar cadastro. Em Serviços, F4 aciona **Limpar** |
+| Usuários | **F2**, **F4** | Salvar e iniciar cadastro |
+| Configurações e backup | **F2** | Salvar configurações |
+| Estoque e histórico | **F3** | Pesquisar |
+| PDV | **F3**, **F4** | Pesquisar e adicionar item |
+| Painel | **Esc** | Ocultar o diagnóstico |
+| Janelas secundárias | **Esc** | Solicitar fechamento, com confirmação de descarte quando aplicável |
+| Campos | **Tab** | Avançar o foco |
+
+Maximize a janela para ampliar as listas. O PDV usa uma área mínima aproximada de 1.120 × 800 pixels lógicos. Consulte as [escalas de exibição pendentes de validação](MANUTENCAO_E_TESTES.md#pendencias).
+
+## 💾 Backup e limites de uso
+
+Em **Configurações e backup**, selecione **Criar e verificar backup**. Anote o caminho exibido no servidor e guarde uma cópia protegida em outro dispositivo. A [restauração para conferência](MANUTENCAO_E_TESTES.md#recuperacao) cria uma base separada. Substituir a principal exige confirmação explícita e backup preventivo.
+
+O SEV foi validado com dados fictícios. Emissão de NFC-e, impressão de comprovantes, processamento bancário e ordens de serviço ficam fora do escopo. Confira o fluxo da loja antes de usar dados reais.

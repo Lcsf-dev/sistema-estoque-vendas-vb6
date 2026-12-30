@@ -1,109 +1,92 @@
-# Arquitetura e banco de dados
+# 🗄️ Arquitetura e banco de dados · SEV 1.3
 
-[Início](../README.md) · [Mapa de criação](#mapa) · [DER](#der) · [Dicionário](#dicionario) · [Inventário](#inventario)
+[Início](../README.md) · [Decisões](#decisoes) · [Criação](#mapa) · [DER](#der) · [Dicionário](#dicionario) · [Inventário SQL](#inventario)
+
+## 🧩 Arquitetura do aplicativo
+
+Os formulários coletam os dados e apresentam os resultados. O SQL Server verifica a sessão, consulta os preços vigentes e aplica as regras de negócio dentro das transações.
 
 ```mermaid
 flowchart LR
-    UI[Formulários VB6] --> Visual[modInterface: tema e posicionamento]
-    UI --> Controles[modControles: listas e estado da edição]
+    UI["Formulários VB6"] --> Visual["modInterface"]
+    UI --> Controles["modControles"]
+    UI --> Acesso["modSeguranca"]
+    UI --> Dados["modDados e modServicos"]
     Controles --> Dados
-    UI --> Dados[modDados e modServicos: ADO]
-    UI --> Acesso[modSeguranca: credenciais e sessão]
-    Dados --> Conexao[modConexao: autenticação Windows]
-    Conexao --> SP[Stored procedures parametrizadas]
+    Dados --> Conexao["modConexao"]
+    Conexao --> SP["Procedimentos parametrizados"]
     SP --> SQL[(SQL Server Express)]
-    SQL --> Regras[Constraints, índices e triggers]
 ```
 
-A interface coleta dados e apresenta resultados. O banco valida sessão, perfil e regras operacionais. As procedures calculam os preços a partir dos cadastros. Valores enviados pela tela não substituem essa validação. Os recordsets de consulta são devolvidos desconectados pelo módulo ADO.
+| Módulo | Responsabilidade |
+|---|---|
+| [modInterface](../codigo-fonte/modulos/modInterface.bas) | Aplica tema, fontes e posicionamento. Os controles nativos preservam os eventos VB6 e impõem limites de aparência e escala. |
+| [modControles](../codigo-fonte/modulos/modControles.bas) | Gerencia listas e detecta alterações. Ao recusar um descarte, `RestaurarSelecao` recupera a linha pelo código e evita processar `Click` novamente. |
+| [modSeguranca](../codigo-fonte/modulos/modSeguranca.bas) | Inicia o acesso, deriva a credencial e mantém a identificação da sessão em memória. |
+| [modDados](../codigo-fonte/modulos/modDados.bas) | `Consultar` ajusta GUIDs e o tamanho de `NVARCHAR(MAX)` para o provedor ADO. Devolve conjuntos de registros desconectados. O backup usa comando próprio com limite de 600 segundos e saída `@ArquivoBackup`. |
+| [modServicos](../codigo-fonte/modulos/modServicos.bas) | `InserirServico` define a precisão e a escala do preço e lê o identificador de saída `@ServicoID`. |
+| [modConexao](../codigo-fonte/modulos/modConexao.bas) | Valida `sev.ini`, abre a conexão Windows, identifica o banco usado na recuperação da venda e registra falhas técnicas. |
 
-## Camadas
+O projeto preserva `modConexao.AbrirConexao`, `modServicos.InserirServico` e os formulários originais do painel e de serviços. A [migração 004](../banco-de-dados/migracoes/004_IntegrarServicoExistente.sql) mantém os parâmetros originais de `usp_ServicoInserir` e acrescenta a sessão. O cadastro também permite pesquisar, editar e inativar serviços.
 
-1. Formulários VB6 coletam e validam entradas, chamam os módulos e exibem resultados. [modControles](../codigo-fonte/modulos/modControles.bas) guarda a lógica comum das listas e da detecção de alterações. Quando o usuário recusa o descarte, `RestaurarSelecao` reposiciona a lista pelo código do registro e bloqueia o evento `Click` durante a troca.
-2. `modDados.Consultar` executa procedures com parâmetros ADO e devolve recordsets desconectados. O módulo ajusta GUIDs e o tamanho de NVARCHAR(MAX) para o driver OLE DB 19. A inclusão de serviço usa [modServicos](../codigo-fonte/modulos/modServicos.bas) para definir precisão e escala do preço e ler o parâmetro de saída `@ServicoID`. O backup também usa comando próprio, com tempo limite de 600 segundos e caminho de saída em `@ArquivoBackup`.
-3. `modSeguranca` deriva senhas com PBKDF2-HMAC-SHA256, 600 mil iterações, salt aleatório de 16 bytes e saída de 32 bytes. Utiliza a API BCrypt do Windows. A entrada da senha é UTF-16LE. O formato salvo é `saltHex:hashHex`.
-4. SQL Server valida sessão/perfil, regras de negócio, constraints e transações. O preço enviado pela tela não determina o valor gravado: a procedure obtém o preço atual do cadastro.
+<a id="decisoes"></a>
 
-Autenticação gera um token de sessão com validade de 12 horas. Cinco falhas de autenticação bloqueiam temporariamente o usuário por cinco minutos. Fechar o aplicativo remove sua sessão. O token é mantido apenas em memória. A conexão local usa autenticação Windows e criptografia obrigatória com confiança no certificado local, conforme a configuração existente.
+## ⚙️ Decisões técnicas e regras de negócio
 
-## Regras centrais
+### Transações, concorrência e idempotência
 
-- Produto movimenta estoque. Serviço não. Valores e descrições dos itens são copiados para preservar o histórico.
-- Finalizar venda, registrar pagamento, baixar estoque e movimentar caixa formam uma única transação.
-- Produtos são bloqueados em ordem de código. Uma unidade não pode ser vendida duas vezes se estoque negativo estiver desabilitado.
-- O PDV preserva o GUID em `%LOCALAPPDATA%\SEV` antes da chamada ADO. Mantém uma trava por usuário do aplicativo no perfil Windows e confere servidor e banco ao reabrir.
-- A finalização compara usuário e resumo do caixa, cliente, desconto e XML sob `sp_getapplock`. A consulta de recuperação toma a mesma trava e encerra chaves sem registro. O carrinho não é persistido.
-- `modConexao` valida `sev.ini` e centraliza o log técnico. `modInterface` organiza as telas. Recursos `.frx` acompanham os formulários e devem ser versionados juntos.
-- Pagamentos precisam somar exatamente o total. Troco só existe em dinheiro. Valores financeiros usam DECIMAL(12,2) no SQL e Currency no VB6.
-- Cancelamento não exclui a venda. Altera status e cria movimentos inversos. Não pode ser repetido.
-- Sangria e estorno em dinheiro respeitam o saldo disponível.
-- Fechamento calcula dinheiro esperado, dinheiro contado e diferença. PIX e cartões são contabilizados separadamente do numerário.
-- Cadastros usam rowversion para impedir que uma edição antiga sobrescreva uma nova.
-- Auditoria de cadastros usa triggers na mesma transação. Operações de caixa/venda/usuário têm auditoria nas procedures.
+A definição vigente de [`dbo.usp_FinalizarVenda`](../banco-de-dados/migracoes/007_Confiabilidade.sql) está na migração **007**. Centralizar as regras no servidor permite confirmar venda, pagamentos, estoque e caixa juntos. Mudanças de comportamento exigem coordenação entre o VB6 e o T-SQL.
 
-## Decisões técnicas
+| Risco | Como o SEV trata o caso |
+|---|---|
+| Falha durante a gravação | `XACT_ABORT` e `TRY/CATCH` permitem reverter os efeitos da transação. A confirmação pode se perder depois do `COMMIT`. |
+| Duas vendas da última unidade | O servidor bloqueia os produtos por ordem crescente de código com `UPDLOCK` e `HOLDLOCK` e confere o saldo. A ordem reduz o risco de impasses. A configuração determina se o estoque pode ficar negativo. |
+| Edição simultânea | Categorias, clientes, fornecedores, produtos e serviços usam `rowversion` para rejeitar alterações baseadas em uma versão antiga. |
+| Repetição da venda | A chave da operação tem índice único. Sob `sp_getapplock`, o procedimento compara o usuário e o resumo do pedido, que inclui caixa, cliente, desconto e conteúdo XML. Uma repetição compatível retorna a venda existente. |
 
-### 1. Regras operacionais no SQL Server
+Antes de enviar a venda, o PDV grava o banco e a chave em `%LOCALAPPDATA%\SEV`. Há uma trava por usuário do aplicativo no perfil do Windows. Ao reabrir, o PDV confere o servidor e a base. O arquivo de pendência não contém o carrinho.
 
-As [procedures de operação](../banco-de-dados/migracoes/003_Operacoes.sql) concentram validação e persistência. Isso permite confirmar ou desfazer conjuntamente venda, pagamentos e movimentos, enquanto os formulários cuidam da interação. O compromisso é acoplar parte relevante do domínio ao SQL Server. Mudanças de comportamento exigem evolução coordenada do VB6 e do T-SQL.
+[`dbo.usp_ReconciliarVenda`](../banco-de-dados/migracoes/007_Confiabilidade.sql) usa a mesma trava da finalização. Se a venda existir, devolve a situação. Caso contrário, encerra a chave em `ChavesEncerradas` para impedir um envio tardio. Consulte o [procedimento para recuperar uma tentativa](MANUTENCAO_E_TESTES.md#suporte).
 
-### 2. Atomicidade, repetição e concorrência são problemas diferentes
+### Histórico comercial, caixa e auditoria
 
-`usp_FinalizarVenda` abre uma transação com `XACT_ABORT` e tratamento TRY/CATCH. Uma falha de regra ou persistência desfaz os efeitos transacionais. Isso não garante que uma resposta chegue ao cliente após o commit.
+- **Itens** — A venda conserva descrição, preço e custo da época. Somente produtos movimentam estoque.
+- **Pagamentos** — O VB6 usa `Currency` e o banco usa `decimal(12,2)` para valores monetários. A soma aplicada deve coincidir com o total. Só dinheiro gera troco. Pix e cartões ficam separados do dinheiro esperado no fechamento.
+- **Cancelamento** — O servidor preserva a venda e a justificativa, inverte movimentos e impede novo cancelamento. Sangria e estorno em espécie respeitam o saldo disponível. A devolução bancária é externa.
+- **Auditoria** — Os [cinco gatilhos](../banco-de-dados/migracoes/005_AuditoriaCadastros.sql) registram alterações dos cadastros na própria transação. Os procedimentos registram operações sensíveis de venda, caixa e usuários.
+- **Relatórios** — Uma venda com dois itens e dois pagamentos pode gerar quatro linhas em uma junção direta. A [consulta por período](../banco-de-dados/consultas/VendasPorPeriodo.sql) soma vendas e itens separadamente para evitar duplicidade.
 
-Para uma tentativa cujo resultado ficou incerto, a interface conserva a chave de operação. A procedure usa `sp_getapplock` associado à transação e procura a venda existente antes de inserir. A chave deve ser reutilizada para a mesma tentativa. Não é uma autorização para editar o carrinho e reenviar outra venda com o mesmo identificador.
+### Autenticação e autorização
 
-Bloqueios de atualização e retenção protegem verificações de saldo. Os produtos são obtidos em ordem crescente de código para reduzir o risco de deadlocks, não para afirmar que todo deadlock é impossível. Isso é separado da concorrência otimista dos cadastros, que usa `rowversion` para rejeitar edições baseadas em uma versão antiga.
+O cliente usa a API BCrypt do Windows e PBKDF2-HMAC-SHA256 com 600 mil iterações, senha em UTF-16LE, `salt` aleatório de 16 bytes e saída de 32 bytes. O formato armazenado é `saltHex:hashHex`.
 
-### 3. Preservar fatos comerciais
+A sessão vale por 12 horas. Cinco falhas de autenticação bloqueiam o usuário por cinco minutos. No encerramento normal, o cliente solicita a remoção da sessão. Os procedimentos conferem a sessão e as permissões mesmo quando a interface restringe os botões.
 
-Itens guardam descrição, preço e custo da venda. Alterar o cadastro posteriormente não reescreve o histórico. Serviços integram o total, mas não geram baixa de estoque. Cancelamentos mudam o estado da venda e registram movimentos inversos. A justificativa permanece auditável.
+A conexão usa a identidade Windows e exige criptografia. Com o servidor local `.`, o cliente aceita o certificado sem validar a cadeia. Em rede, configure certificados e permissões mínimas. Administradores do SQL Server podem acessar dados independentemente do perfil do SEV.
 
-Dinheiro, PIX e cartões são discriminados para que pagamentos eletrônicos não aumentem o dinheiro físico esperado no caixa. O troco é permitido apenas em dinheiro. O registro de estorno no sistema não realiza devolução bancária automática.
+### Validação e limites
 
-### 4. Relatórios com cardinalidade explícita
-
-Uma venda pode ter vários itens e vários pagamentos. Somar depois de juntar essas duas coleções diretamente pode multiplicar valores. A [consulta por período](../banco-de-dados/consultas/VendasPorPeriodo.sql) mantém consultas separadas para totais de vendas e totais de itens, sem juntar pagamentos aos itens. O exemplo demonstra a decisão de modelagem da consulta, sem alegar medição de desempenho.
-
-### 5. Acesso e limites de segurança
-
-[modSeguranca](../codigo-fonte/modulos/modSeguranca.bas) usa PBKDF2-HMAC-SHA256, salt aleatório e 600 mil iterações. A senha é codificada em UTF-16LE para essa implementação. As procedures validam sessão e perfil. Ocultar ou desabilitar um botão não é a única barreira de autorização.
-
-A conexão usa a identidade Windows. Uma pessoa com privilégios administrativos no SQL Server pode acessar os dados diretamente, independentemente do perfil do aplicativo. `Trust Server Certificate=True` facilita a conexão local, mas não valida a cadeia do certificado do servidor. Uma implantação compartilhada exige desenho de permissões mínimas, certificados e distribuição do aplicativo. Não é apresentada como pronta para esse cenário.
-
-### 6. Evoluir a interface preservando os eventos
-
-[modInterface](../codigo-fonte/modulos/modInterface.bas) aplica tema, tipografia e posicionamento nos formulários existentes. Painel, PDV e cadastros têm disposições próprias. Telas auxiliares usam uma organização comum. Os atalhos chamam os eventos já existentes e respeitam controles habilitados. O uso de controles nativos evita adicionar uma biblioteca visual paga, mas mantém limitações de aparência e de DPI do VB6.
-
-### 7. Reprodutibilidade com escopo explícito
-
-O instalador recusa um destino existente. O script de testes utiliza um banco temporário com identificador único e dados fictícios. O projeto versiona definições de esquema e de módulos, não um snapshot de dados reais. Os testes são manuais e locais. Não há pipeline CI, benchmark ou validação de recuperação após queda de energia.
-
-## Continuidade do projeto
-
-Foram preservados `modConexao.AbrirConexao`, `modServicos.InserirServico`, o formulário principal e o formulário de serviços. O cadastro de serviços ganhou pesquisa, edição e inativação. A procedure original `usp_ServicoInserir` mantém nome e parâmetros existentes e recebe um parâmetro adicional de sessão. O histórico do Git preserva a implementação anterior.
+A [suíte automatizada](MANUTENCAO_E_TESTES.md#testes) cria bases descartáveis com dados fictícios e verifica regras SQL, atualização e recuperação. Os ensaios do executável e a [conferência manual das telas](MANUTENCAO_E_TESTES.md#pendencias) são etapas separadas. Não há integração contínua configurada, ensaio prolongado de carga ou validação de queda de energia.
 
 <a id="mapa"></a>
 
 ## 🗄️ Mapa de criação
 
-Os procedimentos, gatilhos e visões são definidos nas próprias migrações. A migração 004 é a fonte de `usp_ServicoInserir`. A ordem de execução respeita as dependências entre sessões e cadastros.
-
-A pasta `migracoes/` reúne a estrutura inicial (`001`) e as alterações `002` a `007`. Preserve os números publicados e siga a ordem da tabela. O [instalador SQLCMD](../banco-de-dados/InstalarBanco.sql) apenas chama esses arquivos. Reserve os prefixos numéricos para scripts com ordem de execução, dependência ou versão obrigatória. Consultas, diagnósticos e testes independentes usam nomes descritivos sem numeração.
-
-### Ordem de instalação
+A pasta `migracoes/` reúne a estrutura inicial e as alterações versionadas. Preserve os números publicados. Consultas, diagnósticos e testes independentes usam nomes sem prefixo numérico. O [instalador PowerShell](../banco-de-dados/Instalar-Banco.ps1) e o [instalador SQLCMD](../banco-de-dados/InstalarBanco.sql) seguem a ordem abaixo. **003 precede 002** porque os cadastros dependem da validação de sessão.
 
 | Ordem | Arquivo | Responsabilidade |
 |---|---|---|
-| 1 | [001_EstruturaInicial.sql](../banco-de-dados/migracoes/001_EstruturaInicial.sql) | CREATE DATABASE, 16 tabelas iniciais, chaves, constraints, índices e registros de configuração |
-| 2 | [003_Operacoes.sql](../banco-de-dados/migracoes/003_Operacoes.sql) | Tabela de sessões e procedures de autenticação, estoque, caixa e venda |
-| 3 | [002_Cadastros.sql](../banco-de-dados/migracoes/002_Cadastros.sql) | Evolução de cadastros, rowversion e procedures de manutenção |
-| 4 | [004_IntegrarServicoExistente.sql](../banco-de-dados/migracoes/004_IntegrarServicoExistente.sql) | Procedure de serviço compatível com a sessão autenticada |
-| 5 | [005_AuditoriaCadastros.sql](../banco-de-dados/migracoes/005_AuditoriaCadastros.sql) | Cinco triggers de auditoria |
-| 6 | [006_PainelRelatorios.sql](../banco-de-dados/migracoes/006_PainelRelatorios.sql) | View de vendas finalizadas e procedures de indicadores/relatórios |
-| 7 | [007_Confiabilidade.sql](../banco-de-dados/migracoes/007_Confiabilidade.sql) | Histórico, reconciliação, painel, caixa, paginação e funções SQL |
+| 1 | [001_EstruturaInicial.sql](../banco-de-dados/migracoes/001_EstruturaInicial.sql) | CREATE DATABASE, 16 tabelas iniciais, chaves, restrições, índices e registros de configuração |
+| 2 | [003_Operacoes.sql](../banco-de-dados/migracoes/003_Operacoes.sql) | Tabela de sessões e procedimentos de autenticação, estoque, caixa e venda |
+| 3 | [002_Cadastros.sql](../banco-de-dados/migracoes/002_Cadastros.sql) | Evolução de cadastros, rowversion e procedimentos de manutenção |
+| 4 | [004_IntegrarServicoExistente.sql](../banco-de-dados/migracoes/004_IntegrarServicoExistente.sql) | Inclusão de serviço compatível com a sessão autenticada |
+| 5 | [005_AuditoriaCadastros.sql](../banco-de-dados/migracoes/005_AuditoriaCadastros.sql) | Cinco gatilhos de auditoria |
+| 6 | [006_PainelRelatorios.sql](../banco-de-dados/migracoes/006_PainelRelatorios.sql) | Visão de vendas finalizadas e procedimentos de indicadores/relatórios |
+| 7 | [007_Confiabilidade.sql](../banco-de-dados/migracoes/007_Confiabilidade.sql) | Histórico, reconciliação, painel, caixa, paginação e papéis de acesso |
 
-**003 antecede 002 por dependência de sessão**, não por ordenação numérica. Prefira o [instalador PowerShell](../banco-de-dados/Instalar-Banco.ps1), que codifica essa sequência. A estrutura possui sua própria transação. As migrações seguintes são agrupadas em outra transação. A criação do banco não é desfeita automaticamente caso uma etapa falhe.
+No PowerShell, a estrutura inicial tem transação própria. As demais migrações são agrupadas em outra transação. Uma falha pode deixar a base criada para diagnóstico. Para passar de 006 a 007, siga o [guia de atualização](MANUTENCAO_E_TESTES.md#atualizacao).
+
+A instalação cria três perfis, um terminal de caixa e uma configuração. O primeiro acesso cria o administrador. O instalador não inclui dados de clientes, produtos ou vendas.
 
 ### As 19 tabelas
 
@@ -117,29 +100,13 @@ A pasta `migracoes/` reúne a estrutura inicial (`001`) e as alterações `002` 
 | Administração | Configuracoes, Auditoria | Preferências operacionais e rastreabilidade |
 | Sustentação | HistoricoMigracoes, ChavesEncerradas | Versões e bloqueio de envios atrasados |
 
-A estrutura inicial cria 16 tabelas. A 003 inclui sessões e a 007 acrescenta duas tabelas de controle. Veja os campos no [dicionário](#dicionario), os vínculos no [DER](#der) e as definições completas no SQL, sem depender de capturas de tela do SSMS.
+A 001 cria 16 tabelas. A 003 acrescenta as sessões e a 007 inclui duas tabelas de controle, amplia `Vendas` e separa os papéis `sev_operacao` e `sev_backup`.
 
-### Integridade e índices
-
-- PKs identificam as entidades; FKs preservam as referências entre cadastros e operações.
-- CHECKs delimitam estados, valores e a associação de um item a produto ou serviço.
-- Colunas calculadas representam totais e troco conforme as expressões do esquema.
-- Índices únicos e filtrados protegem regras específicas, além das validações nas procedures.
-- Os índices da estrutura devem ser avaliados com planos de execução e volume real antes de qualquer promessa de desempenho.
-
-O [diagnóstico somente leitura](../banco-de-dados/diagnostico/ConferirEstrutura.sql) lista objetos, CHECKs, FKs e índices. Ele não instala nem corrige estruturas.
-
-### Dados iniciais e dados de operação
-
-A instalação insere **três perfis, um terminal de caixa e uma configuração**. Não cadastra clientes, produtos, vendas ou usuário administrador. O administrador é criado no primeiro acesso com credencial própria. As dados fictícios ficam restritas ao banco temporário de testes.
-
-### Atualização de uma base existente
-
-A migração 007 cria `HistoricoMigracoes` e `ChavesEncerradas` após as 17 tabelas anteriores. Amplia `Vendas` e separa as funções `sev_operacao` e `sev_backup`. Para passar de 006 a 007, siga o [guia de atualização](MANUTENCAO_E_TESTES.md#atualizacao). A ordem da linha de base é 001, 003, 002, 004, 005, 006.
+Chaves primárias e estrangeiras identificam os registros e preservam os vínculos. Restrições `CHECK` limitam estados e valores. Índices únicos e filtrados protegem regras específicas. O [diagnóstico de estrutura](../banco-de-dados/diagnostico/ConferirEstrutura.sql) lista objetos, restrições e índices sem modificar dados. Avalie planos e carga representativa antes de propor novos índices.
 
 <a id="der"></a>
 
-## Diagrama entidade-relacionamento
+## 🔗 Diagrama entidade-relacionamento (DER)
 
 ```mermaid
 erDiagram
@@ -156,7 +123,14 @@ erDiagram
     Categorias o|--o{ Produtos : classifica
     Fornecedores o|--o{ Produtos : fornece
     TerminaisCaixa ||--o{ Caixas : recebe
-    Usuarios ||--o{ Caixas : abre_fecha
+    Usuarios ||--o{ Caixas : abre
+    Usuarios o|--o{ Caixas : fecha
+    Usuarios o|--o{ Vendas : cancela
+    Usuarios ||--o{ MovimentacoesEstoque : registra
+    Usuarios ||--o{ MovimentosCaixa : registra
+    Configuracoes {
+        int ConfiguracaoID PK
+    }
     Caixas ||--o{ Vendas : registra
     Vendas ||--|{ ItensVenda : contem
     Produtos o|--o{ ItensVenda : produto
@@ -169,21 +143,13 @@ erDiagram
     Usuarios o|--o{ Auditoria : executa
 ```
 
-`ItensVenda.TipoItem` distingue P (produto) de S (serviço). Cada linha aponta para exatamente um produto ou serviço, conforme as constraints da estrutura existente. Preço, custo e descrição do item vendido representam a data da venda. Configuracoes é um registro único com código 1. Não há exclusão de cadastros pela interface. A inativação mantém os relacionamentos históricos.
+`ItensVenda.TipoItem` distingue P (produto) de S (serviço). Cada linha aponta para exatamente um produto ou serviço, conforme as restrições do banco. Preço, custo e descrição do item vendido representam a data da venda. `Configuracoes` é um registro único com código 1. Não há exclusão de cadastros pela interface. A inativação mantém os relacionamentos históricos.
 
 <a id="dicionario"></a>
 
-## Dicionário de dados
+## 📖 Dicionário de dados
 
-Metadados da base de validação com complemento da migração 007 conforme o DDL.
-
-### Complemento 007
-
-| Tabela | Campos | Uso |
-|---|---|---|
-| HistoricoMigracoes | Ordem int PK, ScriptSQL varchar(80) único, RegistradoEm datetime2 | Ordem de dependência e data de reconhecimento da versão |
-| ChavesEncerradas | Chave uniqueidentifier PK, UsuarioID int FK, EncerradaEm datetime2 | Bloqueio de tentativas sem venda após reconciliação |
-| Vendas | ResumoOperacao binary(32) nulo | Resumo do pedido para comparar repetições. Vendas legadas permanecem com NULL |
+Cada tabela mostra os campos vigentes até a migração 007. A coluna **Nulo** indica se o banco admite `NULL`. O tipo `rowversion` também aparece como `timestamp` nos metadados do SQL Server.
 
 ### Auditoria
 
@@ -219,7 +185,15 @@ Metadados da base de validação com complemento da migração 007 conforme o DD
 | CategoriaID | int | Não | Identificador automático |
 | Nome | nvarchar(100) | Não |  |
 | Ativo | bit | Não |  |
-| Versao | timestamp | Não | Controle de edição simultânea |
+| Versao | rowversion | Não | Controle de edição simultânea |
+
+### ChavesEncerradas
+
+| Campo | Tipo | Nulo | Observação |
+|---|---|---|---|
+| Chave | uniqueidentifier | Não | Chave primária da tentativa encerrada sem venda |
+| UsuarioID | int | Não | Referência a Usuarios |
+| EncerradaEm | datetime2 | Não | Momento da reconciliação |
 
 ### Clientes
 
@@ -233,7 +207,7 @@ Metadados da base de validação com complemento da migração 007 conforme o DD
 | Endereco | nvarchar(250) | Sim |  |
 | DataCadastro | datetime2 | Não |  |
 | Ativo | bit | Não |  |
-| Versao | timestamp | Não | Controle de edição simultânea |
+| Versao | rowversion | Não | Controle de edição simultânea |
 
 ### Configuracoes
 
@@ -254,7 +228,15 @@ Metadados da base de validação com complemento da migração 007 conforme o DD
 | Telefone | varchar(20) | Sim |  |
 | Email | nvarchar(254) | Sim |  |
 | Ativo | bit | Não |  |
-| Versao | timestamp | Não | Controle de edição simultânea |
+| Versao | rowversion | Não | Controle de edição simultânea |
+
+### HistoricoMigracoes
+
+| Campo | Tipo | Nulo | Observação |
+|---|---|---|---|
+| Ordem | int | Não | Chave primária na ordem de execução |
+| ScriptSQL | varchar(80) | Não | Identificador único do script |
+| RegistradoEm | datetime2 | Não | Data de reconhecimento da versão |
 
 ### ItensVenda
 
@@ -309,11 +291,7 @@ Metadados da base de validação com complemento da migração 007 conforme o DD
 | ValorRecebido | decimal(12,2) | Não |  |
 | Troco | decimal(12,2) | Sim | Calculado pelo banco |
 
-### Movimentar o caixa
-
-Para acrescentar dinheiro, escolha **Suprimento**. Para retirar, escolha **Sangria**. Informe valor e motivo, confirme o lançamento e atualize o resumo. Confira o dinheiro físico separadamente de PIX e cartões. No fechamento, informe a quantia contada e investigue diferenças antes de encerrar o turno.
-
-## Perfis
+### Perfis
 
 | Campo | Tipo | Nulo | Observação |
 |---|---|---|---|
@@ -338,7 +316,7 @@ Para acrescentar dinheiro, escolha **Suprimento**. Para retirar, escolha **Sangr
 | EstoqueAtual | int | Não |  |
 | EstoqueMinimo | int | Não |  |
 | Ativo | bit | Não |  |
-| Versao | timestamp | Não | Controle de edição simultânea |
+| Versao | rowversion | Não | Controle de edição simultânea |
 
 ### Servicos
 
@@ -351,7 +329,7 @@ Para acrescentar dinheiro, escolha **Suprimento**. Para retirar, escolha **Sangr
 | DuracaoEstimadaMinutos | int | Sim |  |
 | Ativo | bit | Não |  |
 | DataCadastro | datetime2 | Não |  |
-| Versao | timestamp | Não | Controle de edição simultânea |
+| Versao | rowversion | Não | Controle de edição simultânea |
 
 ### SessoesAplicacao
 
@@ -401,12 +379,13 @@ Para acrescentar dinheiro, escolha **Suprimento**. Para retirar, escolha **Sangr
 | DataCancelamento | datetime2 | Sim |  |
 | MotivoCancelamento | nvarchar(250) | Sim |  |
 | ChaveOperacao | uniqueidentifier | Sim |  |
+| ResumoOperacao | binary(32) | Sim | Resumo para comparar repetições. Vendas legadas podem ter `NULL` |
 
 <a id="inventario"></a>
 
-## Inventário SQL
+## 🧾 Inventário SQL
 
-Inventário pelos fontes até 007 com **48 procedures, 5 triggers e 1 view**. Todas têm fonte correspondente. Não contém exportação de dados.
+Cada link aponta para a última definição na ordem de instalação. Há **48 procedimentos (P), 5 gatilhos (TR) e 1 visão (V)**. A 007 substitui as definições de `usp_FinalizarVenda`, `usp_CaixaResumo` e `usp_ConsultaOperacional` da 003.
 
 | Objeto | Tipo | Fonte |
 |---|---|---|
@@ -465,25 +444,9 @@ Inventário pelos fontes até 007 com **48 procedures, 5 triggers e 1 view**. To
 | `dbo.trg_Servicos_Auditoria` | TR | [005_AuditoriaCadastros.sql](../banco-de-dados/migracoes/005_AuditoriaCadastros.sql) |
 | `dbo.vw_VendasFinalizadas` | V | [006_PainelRelatorios.sql](../banco-de-dados/migracoes/006_PainelRelatorios.sql) |
 
-Legenda: **P** = stored procedure; **TR** = trigger; **V** = view. As 19 tabelas e sua ordem de criação estão no [mapa de criação SQL](#mapa).
+## 🎓 Roteiro de demonstração
 
-## Roteiro de demonstração
-
-Use este roteiro para explicar decisões e demonstrar o código, sem afirmar experiência de operação em produção que não ocorreu.
-
-1. **Problema de negócio:** produto e serviço participam da mesma venda, mas só produto possui estoque. Mostre as constraints de ItensVenda e o histórico de preço/custo.
-2. **Atomicidade:** em `usp_FinalizarVenda`, explique BEGIN TRANSACTION, TRY/CATCH, XACT_ABORT e o rollback de todos os efeitos quando uma regra falha.
-3. **Concorrência:** mostre o bloqueio dos produtos em ordem de código e a verificação de saldo dentro da transação. Diferencie isso do `rowversion`, usado na edição dos cadastros.
-4. **Repetição de requisição:** mostre ChaveOperacao, índice único e `sp_getapplock`. Uma falha de conexão não deve provocar uma segunda venda ao repetir a mesma tentativa.
-5. **Integridade:** explique PK, FK, CHECK, índices filtrados e inativação de cadastros. Diferencie uma constraint estrutural de uma regra operacional validada por procedure.
-6. **Cancelamento:** a venda não é apagada. Estoque e caixa recebem movimentos inversos, e a auditoria mantém a justificativa.
-7. **Financeiro:** DECIMAL/Currency evitam uso de ponto flutuante binário para dinheiro. O troco não aumenta a receita. Pagamentos eletrônicos não entram no dinheiro físico do fechamento.
-8. **Auditoria:** triggers registram antes/depois dos cadastros na mesma transação. Procedures registram as operações sensíveis.
-9. **Consultas:** mostre JOINs e agregações de vendas por período/vendedor. Não junte itens e pagamentos antes de somar, pois isso pode multiplicar valores.
-10. **Testes:** execute o script de testes num banco descartável e explique uma rejeição esperada, como estoque insuficiente ou edição com rowversion antiga.
-
-O [inventário](#inventario) contém links para os arquivos exatos. Não é necessário exportar dados reais para demonstrar nenhuma dessas decisões.
-
-### Limitações a explicar
-
-Os perfis internos não restringem um administrador do SQL Server. O projeto não integra emissão fiscal, pagamentos bancários ou ordem de serviço. As quantidades são inteiras, as listagens possuem limites documentados e a interface modernizada mantém controles nativos do VB6. Esses limites fazem parte do escopo atual.
+1. Use o [DER](#der) para explicar uma venda mista e por que apenas produtos baixam o estoque.
+2. Mostre a [finalização e a reconciliação](../banco-de-dados/migracoes/007_Confiabilidade.sql). Compare a disputa pela última unidade com a perda da resposta após a gravação.
+3. Acompanhe o cancelamento nos movimentos inversos e na auditoria. Compare os totais do relatório antes e depois.
+4. Execute os [testes isolados](MANUTENCAO_E_TESTES.md#testes) e explique uma rejeição por estoque insuficiente ou edição desatualizada. Use apenas dados fictícios.
