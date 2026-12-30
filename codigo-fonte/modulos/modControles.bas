@@ -1,6 +1,8 @@
 Attribute VB_Name = "modControles"
 Option Explicit
 
+' Compara campos editáveis com o estado capturado após carregar ou salvar o registro.
+' Para senhas, guarda só o comprimento. Trocas de igual tamanho não mudam esse indicador.
 Public Function EstadoEdicao(ByVal formulario As Form) As String
     Dim controle As Control, valor As String
 
@@ -28,6 +30,8 @@ Public Function EstadoEdicao(ByVal formulario As Form) As String
     Next controle
 End Function
 
+' Usado tanto ao fechar a tela como ao trocar de registro. Em caso de dúvida,
+' a opção padrão da confirmação preserva a edição.
 Public Function PodeDescartar(ByVal formulario As Form, ByVal estado As String) As Boolean
     PodeDescartar = (EstadoEdicao(formulario) = estado)
     If Not PodeDescartar Then
@@ -35,6 +39,8 @@ Public Function PodeDescartar(ByVal formulario As Form, ByVal estado As String) 
     End If
 End Function
 
+' Procura o código anterior mesmo se a ordem da lista mudou. Se ele não estiver
+' mais disponível, deixa a lista sem seleção.
 Public Sub RestaurarSelecao(ByVal lista As ListBox, ByVal codigo As Long, ByRef restaurando As Boolean)
     Dim indice As Long
     Dim numeroErro As Long, origem As String, descricao As String
@@ -60,6 +66,8 @@ Falha:
     Err.Raise numeroErro, origem, descricao
 End Sub
 
+' Inclui vínculos inativos para exibir corretamente cadastros antigos.
+' A gravação ainda depende da validação de referências no servidor.
 Public Sub CarregarOpcoes(ByVal lista As ComboBox, ByVal procedimento As String, ByVal chave As String, ByVal descricao As String)
     Dim registros As ADODB.Recordset
 
@@ -76,6 +84,8 @@ Public Sub CarregarOpcoes(ByVal lista As ComboBox, ByVal procedimento As String,
     lista.ListIndex = 0
 End Sub
 
+' Uma referência ausente da lista não equivale a um campo nulo. Sinaliza o problema
+' para evitar que uma edição apague o vínculo sem intenção.
 Public Sub SelecionarOpcao(ByVal lista As ComboBox, ByVal valor As Variant)
     Dim indiceItem As Long
 
@@ -92,6 +102,7 @@ Public Sub SelecionarOpcao(ByVal lista As ComboBox, ByVal valor As Variant)
     Err.Raise vbObjectError + 212, , "Referência não encontrada na lista. Atualize o cadastro."
 End Sub
 
+' Converte o código reservado zero e a ausência de seleção em Null para o ADO.
 Public Function IDOpcional(ByVal lista As ComboBox) As Variant
     IDOpcional = Null
     If lista.ListIndex >= 0 Then
@@ -101,6 +112,7 @@ Public Function IDOpcional(ByVal lista As ComboBox) As Variant
     End If
 End Function
 
+' Separa o texto visível do código em ItemData e fecha os registros após a carga.
 Public Sub PopularLista(ByVal lista As ComboBox, ByVal registros As ADODB.Recordset, ByVal chave As String, ByVal nome As String, Optional ByVal vazio As Boolean = False)
     lista.Clear
     If vazio Then
@@ -118,6 +130,7 @@ Public Sub PopularLista(ByVal lista As ComboBox, ByVal registros As ADODB.Record
     registros.Close
 End Sub
 
+' Exige seleção nas operações em que o código é obrigatório, como a escolha do caixa.
 Public Function CodigoLista(ByVal lista As ComboBox) As Long
     If lista.ListIndex < 0 Then
         Err.Raise vbObjectError + 220, , "Selecione uma opção na lista."

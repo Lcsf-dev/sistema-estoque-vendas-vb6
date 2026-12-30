@@ -162,6 +162,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Mantém os dados dos usuários em memória e vincula cada linha ao código, não ao nome exibido.
 Private Sub Atualizar()
     Set mUsuarios = Consultar("dbo.usp_UsuariosListar")
     lstUsuarios.Clear
@@ -174,6 +175,7 @@ Private Sub Atualizar()
     AtualizarRolagem Me
 End Sub
 
+' Recupera o usuário pelo código e deixa os campos de senha vazios durante a edição.
 Private Sub lstUsuarios_Click()
     On Error GoTo Falha
 
@@ -208,6 +210,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Só abandona uma edição após verificar se o operador aceita descartar as alterações.
 Private Sub cmdNovo_Click()
     If Not PodeDescartar(Me, mEstadoInicial) Then
         Exit Sub
@@ -223,6 +226,8 @@ Private Sub cmdNovo_Click()
     mEstadoInicial = EstadoEdicao(Me)
 End Sub
 
+' Uma nova conta exige senha. Na edição, a credencial nula preserva a senha atual.
+' Quando há troca, as duas entradas precisam coincidir antes da derivação.
 Private Sub cmdSalvar_Click()
     Dim credencial As Variant, registros As ADODB.Recordset
 
@@ -289,6 +294,7 @@ Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
     End If
 End Sub
 
+' Exibe as permissões do perfil selecionado para conferência antes de salvar a conta.
 Private Sub cboPerfil_Click()
     If cboPerfil.ListIndex < 0 Then
         Exit Sub

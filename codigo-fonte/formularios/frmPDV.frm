@@ -295,6 +295,7 @@ Private mChaveVenda As String
 Private mVendaEnviada As Boolean
 Private mVendaConfirmada As Boolean
 
+' Verifica a estrutura do banco e resolve pendências antes de liberar um novo carrinho.
 Private Sub Form_Load()
     On Error GoTo Falha
 
@@ -304,6 +305,8 @@ Private Sub Form_Load()
     EstadoPDV
     mArquivoPendencia = PastaLocal() & "venda_" & CStr(UsuarioAtual) & ".pendente"
     mCanalBloqueio = FreeFile
+    ' A trava fica aberta até o fechamento do PDV para impedir que duas instâncias
+    ' no mesmo perfil do Windows tratem a pendência do mesmo operador.
     Open mArquivoPendencia & ".lock" For Binary Access Read Write Lock Read Write As #mCanalBloqueio
     Dim diagnostico As ADODB.Recordset
 
@@ -346,6 +349,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Depois do envio, alterar o carrinho faria a mesma chave representar pedidos diferentes.
 Private Sub ValidarEdicao()
     If Not mCaixaDisponivel Then
         Err.Raise vbObjectError + 331, , "Verifique o caixa e as pendências antes de vender."
@@ -355,6 +359,7 @@ Private Sub ValidarEdicao()
     End If
 End Sub
 
+' Produtos e serviços usam cadastros distintos. A seleção mantém o tipo junto ao código.
 Private Sub cmdPesquisar_Click()
     On Error GoTo Falha
 
@@ -384,6 +389,8 @@ Private Sub cboTipo_Click()
     EstadoPDV
 End Sub
 
+' Localiza o item pelo identificador, pois a posição na lista pode mudar após uma pesquisa.
+' O preço da tela serve para a prévia. O servidor consulta o preço vigente ao gravar.
 Private Sub cmdAdicionar_Click()
     Dim chave As String, indiceItem As Long
 
@@ -433,6 +440,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Acumula os valores em decimal e verifica o limite monetário antes da conversão para Currency.
 Private Function Subtotal() As Currency
     Dim indiceItem As Long, valor As Variant
 
@@ -446,6 +454,7 @@ Private Function Subtotal() As Currency
     Subtotal = CCur(valor)
 End Function
 
+' Descontos não podem tornar o total negativo. O limite do perfil é validado no servidor.
 Private Function Total() As Currency
     Total = Subtotal() - Dinheiro(txtDesconto.Text)
     If Total < 0 Then
@@ -453,6 +462,7 @@ Private Function Total() As Currency
     End If
 End Function
 
+' Recalcula o total aplicado e o troco a partir das parcelas, sem contar o dinheiro devolvido como receita.
 Private Sub AtualizarResumo()
     Dim indiceItem As Long, totalPago As Currency, troco As Currency
 
@@ -505,6 +515,8 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Cada parcela separa o valor aplicado do recebido. Apenas dinheiro admite troco.
+' O limite de vinte pagamentos acompanha a capacidade do vetor do carrinho.
 Private Sub cmdPagamento_Click()
     Dim indiceItem As Long, valor As Currency, recebido As Currency
 
@@ -560,10 +572,13 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Usa ponto decimal no XML independentemente do separador regional do Windows.
 Private Function DecimalXML(ByVal valor As Currency) As String
     DecimalXML = Replace(CStr(valor), ",", ".")
 End Function
 
+' O mesmo botão consulta uma tentativa incerta ou inicia uma venda. A consulta
+' de uma tentativa enviada não deve disparar outra cobrança no mesmo clique.
 Private Sub cmdFinalizar_Click()
     Dim itensXML As String, pagamentosXML As String, indiceItem As Long, totalPago As Currency
     Dim registros As ADODB.Recordset, cliente As Variant
@@ -595,6 +610,8 @@ Private Sub cmdFinalizar_Click()
     If MsgBox("Finalizar venda de R$ " & Format$(Total(), "0.00") & "?", vbYesNo + vbQuestion, "SEV") <> vbYes Then
         Exit Sub
     End If
+    ' O servidor calcula os preços. Preserve a ordem e a representação dos dois XMLs,
+    ' pois o resumo da operação também considera o conteúdo serializado.
     itensXML = "<itens>"
     For indiceItem = 1 To mQuantidadeItens
         itensXML = itensXML & "<item tipo='" & mItens(indiceItem).Tipo & "' id='" & CStr(mItens(indiceItem).Codigo) & "' qtd='" & CStr(mItens(indiceItem).Quantidade) & "'/>"
@@ -605,6 +622,7 @@ Private Sub cmdFinalizar_Click()
         pagamentosXML = pagamentosXML & "<pagamento forma='" & mPagamentos(indiceItem).Forma & "' valor='" & DecimalXML(mPagamentos(indiceItem).Valor) & "' recebido='" & DecimalXML(mPagamentos(indiceItem).Recebido) & "'/>"
     Next indiceItem
     pagamentosXML = pagamentosXML & "</pagamentos>"
+    ' Uma queda após o envio pode ocultar uma venda já confirmada pelo banco.
     PersistirTentativa
     mVendaEnviada = True
     EstadoPDV
@@ -642,6 +660,7 @@ Falha:
     ExibirErro aviso
 End Sub
 
+' Só descarta o carrinho depois de tratar a pendência. O novo pedido recebe outra chave.
 Private Sub cmdNova_Click()
     On Error GoTo Falha
 
@@ -680,6 +699,7 @@ Private Sub cmdFechar_Click()
     Unload Me
 End Sub
 
+' Sair pode perder o carrinho local. A pendência de uma tentativa enviada deve sobreviver à janela.
 Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
     If mVendaEnviada And Not mVendaConfirmada Then
         If MsgBox("Tentativa pendente. Fechar e consultar o resultado no próximo acesso ao PDV?", vbYesNo + vbDefaultButton2, "SEV") <> vbYes Then
@@ -738,6 +758,8 @@ Private Sub Form_Unload(Cancel As Integer)
     End If
 End Sub
 
+' Grava contexto e chave em arquivo temporário. A recuperação identifica a operação,
+' mas não reconstrói os itens nem os pagamentos do carrinho.
 Private Sub PersistirTentativa()
     Dim canal As Integer, temporario As String
 
@@ -764,6 +786,8 @@ Falha:
     Err.Raise vbObjectError + 312, , "Não foi possível preservar a chave. Venda não enviada."
 End Sub
 
+' Confere a origem antes da consulta. Se o servidor encerrar a chave sem venda,
+' a próxima tentativa precisa de uma chave nova para rejeitar envios atrasados.
 Private Function ReconciliarVenda() As Boolean
     Dim canal As Integer, contexto As String, chave As String, registros As ADODB.Recordset
     Dim aviso As String
@@ -819,6 +843,8 @@ Falha:
     ExibirErro "Tentativa pendente. Confira a conexão, o banco e o operador. Reabra o PDV para consultar novamente."
 End Function
 
+' Alterna entre edição, consulta da pendência e venda concluída. Para uma nova
+' finalização, a soma das parcelas deve coincidir com o total após o desconto.
 Private Sub EstadoPDV()
     Dim editar As Boolean, totalPago As Currency, indiceItem As Long
 

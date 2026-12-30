@@ -193,6 +193,8 @@ Private mCodigoRegistro As Long
 Private mVersaoRegistro As Variant
 Private mAtivo As Boolean
 
+' A inclusão recebe o código por parâmetro de saída. A edição usa o código e a versão
+' lidos na seleção para detectar alterações concorrentes.
 Private Sub cmdSalvar_Click()
     Dim nome As String
     Dim descricao As String
@@ -226,6 +228,7 @@ Private Sub cmdSalvar_Click()
     End If
 
     textoDuracao = Trim$(txtDuracao.Text)
+    ' Duração ausente é permitida. Quando informada, deve representar minutos inteiros positivos.
     duracaoMinutos = Null
     If Len(textoDuracao) > 0 Then
         For indice = 1 To Len(textoDuracao)
@@ -288,6 +291,7 @@ Private Sub cmdLimpar_Click()
     LimparCampos
 End Sub
 
+' Retorna ao modo de inclusão e descarta a versão vinculada ao serviço anterior.
 Private Sub LimparCampos()
     mCodigoRegistro = 0
     mVersaoRegistro = Null
@@ -324,6 +328,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Mantém o código na lista para consultar o registro completo sem interpretar o texto exibido.
 Private Sub Pesquisar()
     Dim registros As ADODB.Recordset
 
@@ -352,6 +357,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Se o operador recusar o descarte, restaura a linha anterior sem perder os campos editados.
 Private Sub lstRegistros_Click()
     Dim registros As ADODB.Recordset
 
@@ -385,6 +391,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Altera a disponibilidade do serviço sem apagar sua referência em vendas anteriores.
 Private Sub cmdSituacao_Click()
     Dim registros As ADODB.Recordset
 

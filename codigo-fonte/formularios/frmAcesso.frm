@@ -125,6 +125,8 @@ Private mEstadoInicial As String
 
 Private mPrimeiroAcesso As Boolean
 
+' O banco indica se ainda é preciso criar o administrador. Somente nesse caso
+' o formulário solicita o nome completo e a confirmação da senha.
 Private Sub Form_Load()
     Dim registros As ADODB.Recordset
 
@@ -165,6 +167,8 @@ Private Sub chkMostrar_Click()
     txtConfirmacao.PasswordChar = txtSenha.PasswordChar
 End Sub
 
+' No primeiro acesso, cria a conta antes de seguir o mesmo fluxo de autenticação.
+' A sessão só é preenchida após o servidor aceitar a prova derivada da senha.
 Private Sub cmdEntrar_Click()
     Dim registros As ADODB.Recordset, valorAleatorio As String, prova As String
 
@@ -190,6 +194,7 @@ Private Sub cmdEntrar_Click()
         txtNome.Enabled = False
         txtConfirmacao.Enabled = False
     End If
+    ' A derivação local usa o valor aleatório da conta para reproduzir a prova esperada.
     Set registros = Consultar("dbo.usp_LoginSalt", "@Usuario", Trim$(txtUsuario.Text))
     valorAleatorio = CStr(registros.Fields("Salt").Value)
     registros.Close

@@ -13,10 +13,12 @@ Public UsuarioAtual As Long
 Public PerfilAtual As String
 Public NomeUsuarioAtual As String
 
+' Inicia na tela de acesso. O painel só é aberto após autenticação no banco.
 Public Sub Main()
     frmAcesso.Show
 End Sub
 
+' Identifica uma tentativa de venda independentemente do número comercial gerado no servidor.
 Public Function NovoGUID() As String
     Dim dados(0 To 15) As Byte, memoria As String
 
@@ -30,6 +32,7 @@ Public Function NovoGUID() As String
     NovoGUID = Mid$(memoria, 2, 36)
 End Function
 
+' Gera 16 bytes por credencial para diferenciar derivações mesmo quando duas senhas coincidem.
 Public Function GerarValorAleatorio() As String
     Dim bytesAleatorios(0 To 15) As Byte, indiceItem As Long
 
@@ -41,6 +44,8 @@ Public Function GerarValorAleatorio() As String
     Next indiceItem
 End Function
 
+' Reconstrói o valor aleatório a partir do hexadecimal e produz a prova usada no acesso.
+' Alterar os parâmetros de derivação exige compatibilidade com as credenciais já gravadas.
 Public Function DerivarSenha(ByVal senha As String, ByVal aleatorioHexadecimal As String) As String
     Dim valorAleatorio(0 To 15) As Byte, chaveDerivada(0 To 31) As Byte, bytesSenha() As Byte
     Dim provedor As Long, retorno As Long, indiceItem As Long, algoritmo As String
@@ -75,6 +80,8 @@ Public Function DerivarSenha(ByVal senha As String, ByVal aleatorioHexadecimal A
 Falha:
     numero = Err.Number
     descricao = Err.Description
+    ' Libera o provedor quando a abertura teve sucesso e descarta o vetor temporário
+    ' da senha antes de devolver o erro ao chamador.
     If provedor <> 0 Then
         BCryptCloseAlgorithmProvider provedor, 0
     End If
@@ -82,6 +89,8 @@ Falha:
     Err.Raise numero, "DerivarSenha", descricao
 End Function
 
+' O banco espera dois campos hexadecimais separados por dois-pontos. O primeiro
+' permite repetir a derivação no próximo acesso sem armazenar a senha original.
 Public Function CriarCredencial(ByVal senha As String) As String
     Dim valorAleatorio As String
 

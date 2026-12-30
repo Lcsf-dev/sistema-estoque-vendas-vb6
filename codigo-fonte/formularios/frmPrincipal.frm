@@ -183,6 +183,7 @@ Option Explicit
 
 Private mVisualPronto As Boolean
 
+' O tempo de resposta inclui abertura da conexão, preparação ADO e consulta de diagnóstico.
 Private Sub cmdTestarConexao_Click()
     Dim inicio As Double, registros As ADODB.Recordset, estado As String
 
@@ -206,6 +207,7 @@ Falha:
     ExibirDiagnostico "Conexão ou consulta indisponível. Confira sev.ini e a migração 007." & vbCrLf & "SEV 1.3  |  " & Format$(Now, "dd/mm/yyyy hh:nn:ss")
 End Sub
 
+' Alterna o painel e a área de diagnóstico sem abrir outro formulário.
 Private Sub ExibirDiagnostico(ByVal estado As String)
     Dim indiceItem As Long, nome As Variant, aberto As Boolean
 
@@ -225,6 +227,7 @@ Private Sub ExibirDiagnostico(ByVal estado As String)
     Next indiceItem
 End Sub
 
+' Restringe o atalho de suporte ao administrador. O acesso à pasta depende das permissões do Windows.
 Private Sub cmdRegistros_Click()
     On Error GoTo Falha
 
@@ -238,6 +241,8 @@ Falha:
     ExibirErro "Não foi possível abrir a pasta local."
 End Sub
 
+' Combina os sete dias do painel com amostras de vendas e estoque mínimo.
+' Os limites das listas não restringem os totais do resumo.
 Private Sub AtualizarDetalhes()
     Dim registros As ADODB.Recordset, indiceItem As Long, pico As Double, linha As String
 
@@ -334,6 +339,7 @@ Private Sub cmdCaixa_Click()
     AtualizarPainel
 End Sub
 
+' Habilita os atalhos de acordo com o perfil. Os procedimentos ainda validam a sessão a cada operação.
 Private Sub Form_Load()
     PrepararVisual Me
     mVisualPronto = True
@@ -352,6 +358,8 @@ Private Sub Form_Load()
     OrganizarVisual Me
 End Sub
 
+' Tenta encerrar a sessão mesmo ao sair pela janela. Se a conexão falhar,
+' a validade da sessão no servidor continua limitada pelo prazo de expiração.
 Private Sub Form_Unload(Cancel As Integer)
     Dim registros As ADODB.Recordset
 
@@ -393,6 +401,7 @@ Private Sub cmdConfiguracoes_Click()
     AtualizarPainel
 End Sub
 
+' Reconsulta os indicadores após operações que podem alterar vendas, caixa ou estoque.
 Private Sub AtualizarPainel()
     Dim registros As ADODB.Recordset
 
@@ -438,6 +447,7 @@ Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
     End If
 End Sub
 
+' Os atalhos do painel reutilizam os eventos do menu para manter o mesmo fluxo de navegação.
 Private Sub cmdOperacao_Click(Index As Integer)
     Select Case Index
         Case 0

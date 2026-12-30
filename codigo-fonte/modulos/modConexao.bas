@@ -5,6 +5,8 @@ Private Declare Function LerIni Lib "kernel32" Alias "GetPrivateProfileStringA" 
 Private mServidor As String
 Private mBanco As String
 
+' Usa os padrões apenas na ausência de sev.ini. Um arquivo incompleto deve falhar
+' em vez de combinar parâmetros locais com um destino padrão inesperado.
 Private Function Opcao(ByVal chave As String, ByVal padrao As String) As String
     Dim valor As String, caracteresLidos As Long, arquivo As String
 
@@ -29,6 +31,8 @@ Private Function Opcao(ByVal chave As String, ByVal padrao As String) As String
     Opcao = valor
 End Function
 
+' Mantém o mesmo destino durante a execução para que a venda e sua recuperação
+' usem a configuração lida no primeiro acesso.
 Private Sub CarregarConfiguracaoBanco()
     If Len(mServidor) = 0 Then
         mBanco = Opcao("Nome", "SEV_DB_1.3")
@@ -36,11 +40,15 @@ Private Sub CarregarConfiguracaoBanco()
     End If
 End Sub
 
+' O PDV grava esta identificação normalizada junto à chave para não consultar
+' uma pendência em outro servidor ou banco.
 Public Function ContextoBanco() As String
     CarregarConfiguracaoBanco
     ContextoBanco = LCase$(mServidor & "|" & mBanco)
 End Function
 
+' Usa a conta Windows do processo e exige criptografia. Só o servidor indicado
+' por ponto dispensa a validação da cadeia do certificado na conexão do cliente.
 Public Function AbrirConexao() As ADODB.Connection
     Dim conexao As ADODB.Connection, inicio As Double, numero As Long
 
@@ -64,6 +72,7 @@ Falha:
     Err.Raise numero, "AbrirConexao", "Não foi possível conectar. Confira sev.ini, o serviço SQL e o certificado."
 End Function
 
+' Separa os arquivos de suporte e de recuperação por perfil do Windows.
 Public Function PastaLocal() As String
     Dim pasta As String
 
@@ -78,6 +87,7 @@ Public Function PastaLocal() As String
     PastaLocal = pasta & "\"
 End Function
 
+' O Timer volta a zero à meia-noite. Compensa a virada do dia em operações curtas.
 Public Function DuracaoMs(ByVal inicio As Double) As Long
     Dim segundos As Double
 
@@ -88,6 +98,8 @@ Public Function DuracaoMs(ByVal inicio As Double) As Long
     DuracaoMs = CLng(segundos * 1000)
 End Function
 
+' Limita o arquivo de suporte a uma geração anterior e à atual. Uma falha de escrita
+' não deve substituir o erro original da operação.
 Public Sub RegistrarFalha(ByVal rotina As String, ByVal procedimento As String, ByVal numero As Long, ByVal inicio As Double, ByVal etapa As String, ByVal conexaoBanco As ADODB.Connection, Optional ByVal operacao As String = "")
     Dim arquivo As String, canal As Integer, detalhe As ADODB.Error, codigos As String
     ' Lista permitida de metadados. Nunca persistir mensagens do provedor ou argumentos.

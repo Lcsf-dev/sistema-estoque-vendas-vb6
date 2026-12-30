@@ -142,6 +142,8 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' O filtro de inativos permite localizar uma categoria para reativação. O código
+' fica associado à linha mesmo quando o nome é abreviado na lista.
 Private Sub Pesquisar()
     Dim registros As ADODB.Recordset
 
@@ -170,6 +172,8 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Só troca a categoria após tratar alterações pendentes. A leitura completa
+' fornece a versão que deve acompanhar a próxima gravação.
 Private Sub lstRegistros_Click()
     Dim registros As ADODB.Recordset
 
@@ -201,6 +205,8 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Código zero indica inclusão. Na edição, o banco compara a versão lida
+' para não sobrescrever uma alteração feita por outro operador.
 Private Sub cmdSalvar_Click()
     Dim registros As ADODB.Recordset
 
@@ -224,6 +230,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Inativa ou reativa a categoria sem excluir vínculos com produtos já cadastrados.
 Private Sub cmdSituacao_Click()
     Dim registros As ADODB.Recordset
 
@@ -251,6 +258,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Limpa código e versão juntos para que uma inclusão não reutilize o registro anterior.
 Private Sub NovoRegistro()
     mCodigoRegistro = 0
     mVersaoRegistro = Null

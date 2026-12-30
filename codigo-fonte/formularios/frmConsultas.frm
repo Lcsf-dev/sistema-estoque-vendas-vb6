@@ -189,6 +189,8 @@ Private mPodeCancelar As Boolean
 Private mPagina As Long
 Private mSituacaoVenda As String
 
+' Monta as consultas permitidas ao perfil. Para oferecer cancelamento, também exige
+' um caixa aberto para receber os lançamentos de estorno.
 Private Sub Form_Load()
     On Error GoTo Falha
 
@@ -231,6 +233,8 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' A lista usa colunas de largura limitada. Os detalhes e o CSV usam os valores
+' integrais do conjunto de registros mantido em memória.
 Private Sub Mostrar(ByVal registros As ADODB.Recordset)
     Dim linha As String, campoConsulta As ADODB.Field
 
@@ -295,6 +299,8 @@ Private Sub cmdProxima_Click()
     BuscarPagina mPagina + 1
 End Sub
 
+' Somente vendas, caixa, estoque e auditoria aceitam paginação. O relatório de itens
+' usa um procedimento próprio para agregar o período completo.
 Private Sub BuscarPagina(ByVal pagina As Long)
     Dim registros As ADODB.Recordset, paginada As Boolean
 
@@ -315,6 +321,7 @@ Private Sub BuscarPagina(ByVal pagina As Long)
             "@Fim", DataDigitada(txtFim.Text), _
             "@Pagina", pagina)
     End If
+    ' Uma página cheia pode ser a última. Se a seguinte vier vazia, mantenha a anterior.
     If registros.EOF And pagina > 1 Then
         registros.Close
         cmdProxima.Enabled = False
@@ -334,6 +341,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Ao mudar os filtros, impede navegar ou exportar como se a consulta já estivesse atualizada.
 Private Sub ReiniciarPagina()
     cmdAnterior.Enabled = False
     cmdProxima.Enabled = False
@@ -356,6 +364,7 @@ Private Sub txtFim_Change()
     ReiniciarPagina
 End Sub
 
+' A primeira linha da lista é o cabeçalho e não corresponde a um registro do banco.
 Private Sub lstResultado_Click()
     Dim campo As ADODB.Field, detalhes As String
 
@@ -375,6 +384,8 @@ Private Sub lstResultado_Click()
     End If
 End Sub
 
+' A situação da venda, a permissão e o motivo limitam as ações da tela.
+' A autorização definitiva ocorre no banco.
 Private Sub AcoesVenda()
     cmdItens.Enabled = Len(Trim$(txtVenda.Text)) > 0
     cmdCancelarVenda.Enabled = mPodeCancelar And cmdItens.Enabled And mSituacaoVenda <> "CANCELADA" And _
@@ -390,6 +401,7 @@ Private Sub txtMotivo_Change()
     AcoesVenda
 End Sub
 
+' Consulta itens e pagamentos separadamente para preservar a composição de cada parcela.
 Private Sub cmdItens_Click()
     Dim registros As ADODB.Recordset, linha As String, campoConsulta As ADODB.Field
 
@@ -421,6 +433,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' O caixa escolhido recebe o estorno e pode ser diferente do caixa original da venda.
 Private Sub cmdCancelarVenda_Click()
     Dim registros As ADODB.Recordset
 
@@ -447,6 +460,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Exporta em UTF-8 apenas o resultado carregado. Aspas internas são duplicadas no CSV.
 Private Sub cmdExportar_Click()
     Dim fluxo As ADODB.Stream, conteudo As String, linha As String, valor As String
     Dim campoConsulta As ADODB.Field, caminho As String
@@ -477,6 +491,7 @@ Private Sub cmdExportar_Click()
         For Each campoConsulta In mResultadoConsulta.Fields
             valor = Texto(campoConsulta.Value)
             If Len(valor) > 0 Then
+                ' O apóstrofo orienta a planilha a tratar possíveis fórmulas como texto.
                 If InStr("=+-@", Left$(LTrim$(valor), 1)) > 0 Or AscW(Left$(valor, 1)) < 32 Then
                     valor = "'" & valor
                 End If

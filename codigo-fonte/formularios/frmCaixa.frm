@@ -194,6 +194,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Invalida o resumo anterior para não autorizar movimentos com o saldo de outro caixa.
 Private Sub Atualizar()
     mResumoValido = False
     lblResumo.Caption = "Nenhum caixa aberto."
@@ -201,6 +202,7 @@ Private Sub Atualizar()
     EstadoCaixa
 End Sub
 
+' O saldo inicial representa dinheiro físico. O servidor impede duas aberturas no mesmo terminal.
 Private Sub cmdAbrir_Click()
     Dim registros As ADODB.Recordset
 
@@ -222,6 +224,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Separa o numerário esperado dos pagamentos eletrônicos líquidos de estornos.
 Private Sub cboCaixa_Click()
     Dim registros As ADODB.Recordset
 
@@ -259,6 +262,8 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Suprimento e sangria recebem valores positivos. O tipo define o sentido do movimento
+' e o motivo permite identificar a operação no histórico.
 Private Sub cmdMovimentar_Click()
     Dim registros As ADODB.Recordset
 
@@ -283,6 +288,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Envia a contagem física do operador, sem substituir a apuração feita no servidor.
 Private Sub cmdFecharCaixa_Click()
     Dim registros As ADODB.Recordset
 
@@ -326,6 +332,8 @@ Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
     End If
 End Sub
 
+' A diferença exibida é uma prévia. Só habilita o fechamento com resumo válido
+' e uma contagem que possa ser interpretada como valor monetário.
 Private Sub EstadoCaixa()
     Dim diferenca As Currency
 

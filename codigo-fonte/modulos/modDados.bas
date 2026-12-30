@@ -1,6 +1,8 @@
 Attribute VB_Name = "modDados"
 Option Explicit
 
+' Recebe pares de nome e valor. Obtém os parâmetros do procedimento pelo ADO
+' e fornece a sessão quando o contrato inclui o parâmetro de autenticação.
 Public Function Consultar(ByVal procedimento As String, ParamArray argumentos() As Variant) As ADODB.Recordset
     Dim conexaoBanco As ADODB.Connection
     Dim comando As ADODB.Command
@@ -13,6 +15,8 @@ Public Function Consultar(ByVal procedimento As String, ParamArray argumentos() 
     On Error GoTo Falha
 
     inicio = Timer
+    ' Localiza a chave antes da conexão para correlacionar uma falha de abertura
+    ' com a tentativa de venda sem registrar os demais argumentos.
     etapa = "conectar"
     For indiceItem = LBound(argumentos) To UBound(argumentos) Step 2
         If LCase$(CStr(argumentos(indiceItem))) = "@chave" Then
@@ -44,6 +48,7 @@ Public Function Consultar(ByVal procedimento As String, ParamArray argumentos() 
                 End If
             End If
         End If
+        ' Normaliza as chaves para o formato com um único par de chaves exigido pelo provedor.
         If parametro.Type = adGUID And Not IsNull(argumentos(indiceItem + 1)) Then
             parametro.Value = "{" & Replace(Replace(CStr(argumentos(indiceItem + 1)), "{", ""), "}", "") & "}"
         Else
@@ -82,6 +87,7 @@ Falha:
     Err.Raise numero, procedimento, descricao
 End Function
 
+' Exibe campos nulos como texto vazio sem modificar o valor mantido nos registros.
 Public Function Texto(ByVal valor As Variant) As String
     If IsNull(valor) Then
         Texto = ""
@@ -90,6 +96,8 @@ Public Function Texto(ByVal valor As Variant) As String
     End If
 End Function
 
+' Interpreta vírgula ou ponto como separador decimal, sem agrupamento de milhares.
+' Valida as casas e o limite de decimal(12,2) antes de converter para Currency.
 Public Function Dinheiro(ByVal entrada As String) As Currency
     Dim indiceItem As Long, casas As Long, inteiros As Long
     Dim separador As Boolean, caractere As String, valor As Variant
@@ -139,6 +147,8 @@ Invalido:
     Err.Raise vbObjectError + 210, , "Valor inválido. Use números positivos, até duas casas decimais e sem separador de milhar."
 End Function
 
+' Aceita somente dígitos e verifica os limites antes de converter para Long.
+' O chamador escolhe o mínimo para distinguir saldo zero de quantidade positiva.
 Public Function Inteiro(ByVal entrada As String, Optional ByVal minimo As Long = 0) As Long
     Dim indiceItem As Long, valorNumerico As Double, caractere As String
 
@@ -167,6 +177,8 @@ Public Sub ExibirErro(ByVal descricao As String)
     MsgBox descricao, vbExclamation, "SEV - Atenção"
 End Sub
 
+' DateSerial ajusta datas inexistentes para outro mês. A comparação com os componentes
+' digitados impede aceitar essa correção silenciosa nos filtros de período.
 Public Function DataDigitada(ByVal entrada As String) As Date
     Dim partes() As String, dia As Long, mes As Long, ano As Long, resultado As Date
 
@@ -191,6 +203,8 @@ Invalido:
     Err.Raise vbObjectError + 221, , "Data inválida. Use dd/mm/aaaa."
 End Function
 
+' O backup pode demorar mais que uma consulta. O procedimento devolve o caminho
+' no servidor por parâmetro de saída, após a verificação da mídia.
 Public Function CriarCopiaSeguranca() As String
     Dim conexaoBanco As ADODB.Connection, comando As ADODB.Command
     Dim numero As Long, descricao As String
@@ -234,6 +248,8 @@ Falha:
     Resume Finalizar
 End Function
 
+' Preserva as validações de negócio e traduz falhas conhecidas de infraestrutura.
+' Uma interrupção de comunicação não confirma se houve gravação.
 Public Function MensagemDados(ByVal conexaoBanco As ADODB.Connection, ByVal original As String) As String
     Dim detalhe As ADODB.Error
 

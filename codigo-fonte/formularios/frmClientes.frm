@@ -206,6 +206,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' A pesquisa exibe um resumo. O código guardado na linha distingue clientes homônimos.
 Private Sub Pesquisar()
     Dim registros As ADODB.Recordset
 
@@ -234,6 +235,8 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Recupera o cadastro completo pelo código. Se o operador recusar o descarte,
+' restaura a seleção sem substituir os dados em edição.
 Private Sub lstRegistros_Click()
     Dim registros As ADODB.Recordset
 
@@ -269,6 +272,8 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Código zero cria o cliente. Alterações de identificação e contato usam a versão
+' recebida do servidor para detectar edições simultâneas.
 Private Sub cmdSalvar_Click()
     Dim registros As ADODB.Recordset
 
@@ -296,6 +301,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' A mudança de situação preserva o vínculo do cliente com as vendas anteriores.
 Private Sub cmdSituacao_Click()
     Dim registros As ADODB.Recordset
 
@@ -323,6 +329,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Reinicia os campos e a referência usada para detectar alterações não salvas.
 Private Sub NovoRegistro()
     mCodigoRegistro = 0
     mVersaoRegistro = Null

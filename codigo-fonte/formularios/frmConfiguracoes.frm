@@ -121,6 +121,8 @@ Option Explicit
 Private mVisualPronto As Boolean
 Private mEstadoInicial As String
 
+' Associa os limites pelo nome do perfil, independentemente da ordem de retorno.
+' O diagnóstico informa a última cópia verificada pelo aplicativo.
 Private Sub Form_Load()
     Dim registros As ADODB.Recordset
 
@@ -159,6 +161,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Envia a política de estoque e os limites de desconto juntos para evitar aplicação parcial.
 Private Sub cmdSalvar_Click()
     Dim registros As ADODB.Recordset
 
@@ -179,6 +182,8 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' A cópia é criada pelo serviço SQL Server. O caminho retornado pertence ao servidor
+' e só deve ser apresentado como verificado depois do término do comando.
 Private Sub cmdCopiaSeguranca_Click()
     Dim arquivo As String
 

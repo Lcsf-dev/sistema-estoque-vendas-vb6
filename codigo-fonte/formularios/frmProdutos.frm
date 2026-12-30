@@ -227,6 +227,7 @@ Private mCodigoRegistro As Long
 Private mVersaoRegistro As Variant
 Private mAtivo As Boolean
 
+' Inclui opções inativas para identificar vínculos antigos ao abrir um produto existente.
 Private Sub Form_Load()
     On Error GoTo Falha
 
@@ -244,6 +245,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' O saldo exibido vem da consulta. Alterações de quantidade pertencem ao fluxo de estoque.
 Private Sub Pesquisar()
     Dim registros As ADODB.Recordset
 
@@ -272,6 +274,8 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Reposiciona categoria e fornecedor pelos códigos armazenados, mesmo se a ordem das listas mudar.
+' Ao recusar o descarte, preserva o produto que estava em edição.
 Private Sub lstRegistros_Click()
     Dim registros As ADODB.Recordset
 
@@ -310,6 +314,8 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' As referências opcionais sem seleção são enviadas como nulas. Preços e estoque mínimo
+' pertencem ao cadastro, enquanto o saldo atual só muda por movimentação.
 Private Sub cmdSalvar_Click()
     Dim registros As ADODB.Recordset
 
@@ -340,6 +346,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' A mudança de disponibilidade exige a versão atual e preserva os itens de vendas anteriores.
 Private Sub cmdSituacao_Click()
     Dim registros As ADODB.Recordset
 
@@ -367,6 +374,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Reinicia o código, a versão e as referências opcionais antes de cadastrar outro produto.
 Private Sub NovoRegistro()
     mCodigoRegistro = 0
     mVersaoRegistro = Null

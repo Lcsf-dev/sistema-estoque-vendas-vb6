@@ -31,6 +31,8 @@ Private Function Maior(ByVal primeiroValor As Single, ByVal segundoValor As Sing
     End If
 End Function
 
+' Converte as medidas lógicas em twips. Os botões marcados como ícone reservam
+' espaço para o desenho associado ao comando.
 Private Sub Posicionar(ByVal formulario As Form, ByVal nome As String, ByVal x As Single, ByVal y As Single, ByVal largura As Single, ByVal altura As Single)
     Dim controle As Control
 
@@ -69,6 +71,7 @@ Private Sub Posicionar(ByVal formulario As Form, ByVal nome As String, ByVal x A
     End If
 End Sub
 
+' O tamanho inicial fica em Tag para recalcular a fonte sem acumular arredondamentos.
 Private Sub Rotulo(ByVal formulario As Form, ByVal nome As String, ByVal textoRotulo As String, Optional ByVal tamanho As Single = 10.5, Optional ByVal negrito As Boolean = False, Optional ByVal cor As Long = TEXTO)
     Dim controle As VB.Label
 
@@ -84,6 +87,7 @@ Private Sub Rotulo(ByVal formulario As Form, ByVal nome As String, ByVal textoRo
     controle.ZOrder 0
 End Sub
 
+' Usa rótulos como fundos das seções para manter os controles nativos do formulário.
 Private Sub Painel(ByVal formulario As Form, ByVal nome As String, ByVal cor As Long)
     Dim controle As VB.Label
 
@@ -98,6 +102,8 @@ Private Sub Painel(ByVal formulario As Form, ByVal nome As String, ByVal cor As 
     End If
 End Sub
 
+' Prepara o tema e cria os controles auxiliares uma vez na carga. O redimensionamento
+' posterior procura esses controles pelos mesmos nomes.
 Public Sub PrepararVisual(ByVal formulario As Form)
     Dim controle As Control, indiceItem As Long, titulos As Variant
 
@@ -306,6 +312,8 @@ ProximoControle:
     formulario.Move (Screen.Width - formulario.Width) / 2, Maior(0, (Screen.Height - formulario.Height - 600) / 2)
 End Sub
 
+' Ajustar o tamanho da janela pode disparar outro Resize. A trava evita reentrada
+' enquanto a escala e as posições dos controles estão sendo recalculadas.
 Public Sub OrganizarVisual(ByVal formulario As Form)
     Dim larguraUtil As Single, alturaUtil As Single, larguraMinima As Single, alturaMinima As Single
     Dim controle As Control, fonte As Single
@@ -435,6 +443,7 @@ Falha:
     Resume Saida
 End Sub
 
+' Mede as linhas com a fonte da lista para permitir alcançar o texto fora da área visível.
 Public Sub AtualizarRolagem(ByVal formulario As Form)
     Dim controle As Control, indiceItem As Long, extensao As Single, fonteAnterior As StdFont
 
@@ -452,6 +461,8 @@ Public Sub AtualizarRolagem(ByVal formulario As Form)
     Set formulario.Font = fonteAnterior
 End Sub
 
+' Distribui atalhos, indicadores e barras do painel. Cada barra usa a proporção
+' do total diário em relação ao maior valor do período, guardada em Tag.
 Private Sub OrganizarPrincipal(ByVal formulario As Form, ByVal larguraUtil As Single, ByVal alturaUtil As Single)
     Dim x As Single, largura As Single, cartao As Single, indiceItem As Long, nomes As Variant, y As Single
 
@@ -526,6 +537,8 @@ Private Sub OrganizarPrincipal(ByVal formulario As Form, ByVal larguraUtil As Si
     Posicionar formulario, "cmdAtualizarPainel", larguraUtil - 238, alturaUtil - 52, 208, 34
 End Sub
 
+' Compartilha a divisão entre pesquisa e edição. A lista de campos e a distribuição
+' das colunas variam conforme o cadastro aberto.
 Private Sub OrganizarCadastro(ByVal formulario As Form, ByVal larguraUtil As Single, ByVal alturaUtil As Single)
     Dim lista As Single, x As Single, largura As Single, nomes As Variant
     Dim indiceItem As Long, y As Single, coluna As Single, campo As Single, botoes As Variant
@@ -613,6 +626,8 @@ Private Sub OrganizarCadastro(ByVal formulario As Form, ByVal larguraUtil As Sin
     Next indiceItem
 End Sub
 
+' Reserva áreas distintas para o carrinho e os pagamentos para manter o total
+' e os comandos de conclusão visíveis durante o atendimento.
 Private Sub OrganizarPDV(ByVal formulario As Form, ByVal larguraUtil As Single, ByVal alturaUtil As Single)
     Dim direita As Single, x As Single, esquerda As Single, largura As Single, rodape As Single
 
@@ -669,6 +684,7 @@ Private Sub OrganizarPDV(ByVal formulario As Form, ByVal larguraUtil As Single, 
     Posicionar formulario, "cmdFechar", esquerda - 144, rodape, 168, 43
 End Sub
 
+' A primeira configuração precisa de espaço adicional para o nome e a confirmação de senha.
 Private Sub OrganizarAcesso(ByVal formulario As Form, ByVal larguraUtil As Single, ByVal alturaUtil As Single)
     Dim x As Single, largura As Single, y As Single
 
@@ -699,17 +715,20 @@ Private Sub OrganizarAcesso(ByVal formulario As Form, ByVal larguraUtil As Singl
     Posicionar formulario, "lblAviso", x, y + 87, largura, 52
 End Sub
 
+' O mesmo índice identifica o fundo e o título de uma seção criada durante a preparação.
 Private Sub Secao(ByVal formulario As Form, ByVal indice As Long, ByVal x As Single, ByVal y As Single, ByVal largura As Single, ByVal altura As Single)
     Posicionar formulario, "uiFundo" & indice, x, y, largura, altura
     Posicionar formulario, "uiSecao" & indice, x + 18, y + 10, largura - 36, 30
     formulario.Controls("uiSecao" & indice).Font.Size = 14 * mEscala
 End Sub
 
+' O sufixo liga o rótulo ao campo. O prefixo permite posicionar também listas de seleção.
 Private Sub Campo(ByVal formulario As Form, ByVal nome As String, ByVal x As Single, ByVal y As Single, ByVal largura As Single, Optional ByVal prefixo As String = "txt")
     Posicionar formulario, "lbl" & nome, x, y, largura, 24
     Posicionar formulario, prefixo & nome, x, y + 26, largura, 32
 End Sub
 
+' Mantém a seleção do usuário separada da edição da conta e da consulta de permissões.
 Private Sub OrganizarUsuarios(ByVal formulario As Form, ByVal larguraUtil As Single, ByVal alturaUtil As Single)
     Dim x As Single, largura As Single, metade As Single
 
@@ -734,6 +753,7 @@ Private Sub OrganizarUsuarios(ByVal formulario As Form, ByVal larguraUtil As Sin
     Posicionar formulario, "cmdNovo", x + metade + 16, alturaUtil - 68, metade, 40
 End Sub
 
+' Agrupa os campos de abertura, movimentação e conferência para distinguir os valores de cada etapa.
 Private Sub OrganizarCaixa(ByVal formulario As Form, ByVal larguraUtil As Single, ByVal alturaUtil As Single)
     Dim lado As Single, x As Single, largura As Single, meio As Single
 
@@ -760,6 +780,7 @@ Private Sub OrganizarCaixa(ByVal formulario As Form, ByVal larguraUtil As Single
     Posicionar formulario, "cmdFecharCaixa", x, alturaUtil - 90, largura, 42
 End Sub
 
+' Mantém a pesquisa do produto junto aos dados do movimento e à previsão de saldo.
 Private Sub OrganizarEstoque(ByVal formulario As Form, ByVal larguraUtil As Single, ByVal alturaUtil As Single)
     Dim metade As Single, x As Single
 
@@ -779,6 +800,7 @@ Private Sub OrganizarEstoque(ByVal formulario As Form, ByVal larguraUtil As Sing
     Posicionar formulario, "cmdFechar", larguraUtil - 205, alturaUtil - 69, 185, 42
 End Sub
 
+' Distribui os limites por perfil sem misturar a edição comercial com os comandos de backup.
 Private Sub OrganizarConfiguracoes(ByVal formulario As Form, ByVal larguraUtil As Single, ByVal alturaUtil As Single)
     Dim x As Single, largura As Single, indiceItem As Long, nomes As Variant
 
@@ -800,6 +822,7 @@ Private Sub OrganizarConfiguracoes(ByVal formulario As Form, ByVal larguraUtil A
     Posicionar formulario, "cmdCopiaSeguranca", x + 18, alturaUtil - 90, larguraUtil - x - 56, 42
 End Sub
 
+' Divide o espaço entre filtros, resultados, detalhes e comandos de estorno.
 Private Sub OrganizarConsultas(ByVal formulario As Form, ByVal larguraUtil As Single, ByVal alturaUtil As Single)
     Dim x As Single, y As Single, largura As Single
 
@@ -831,6 +854,7 @@ Private Sub Cabecalho(ByVal formulario As Form, ByVal nome As String, ByVal list
     formulario.Controls(nome).ForeColor = AZUL
 End Sub
 
+' Uniformiza textos para listas de largura fixa. A redução visual não altera os dados exportados.
 Public Function Coluna(ByVal valor As String, ByVal largura As Long, Optional ByVal direita As Boolean = False) As String
     Dim espacos As String
 
@@ -848,6 +872,7 @@ Public Function Coluna(ByVal valor As String, ByVal largura As Long, Optional By
     Coluna = Coluna & "  "
 End Function
 
+' Uma inclusão sem código ainda não pode ser ativada ou inativada.
 Public Sub ConfigurarSituacao(ByVal botao As CommandButton, ByVal rotuloEstado As Label, ByVal codigo As Long, ByVal ativo As Boolean)
     botao.Enabled = (codigo > 0)
     botao.Caption = IIf(ativo, "Inativar", "Ativar")
@@ -857,6 +882,7 @@ Public Sub ConfigurarSituacao(ByVal botao As CommandButton, ByVal rotuloEstado A
     End If
 End Sub
 
+' Cria uma superfície de desenho independente para preservar o comportamento do botão nativo.
 Private Sub CriarIcone(ByVal formulario As Form, ByVal nome As String)
     Dim icone As VB.PictureBox
 
@@ -868,6 +894,7 @@ Private Sub CriarIcone(ByVal formulario As Form, ByVal nome As String)
     icone.Visible = (icone.Font.Name = "Segoe MDL2 Assets")
 End Sub
 
+' O desenho Unicode usa a API do Windows para exibir símbolos fora da página de código do VB6.
 Private Sub DesenharIcone(ByVal formulario As Form, ByVal nome As String, ByVal x As Single, ByVal y As Single, ByVal glifo As Long, ByVal fundoIcone As Long, ByVal cor As Long)
     Dim icone As VB.PictureBox, simbolo As String
 
@@ -882,6 +909,7 @@ Private Sub DesenharIcone(ByVal formulario As Form, ByVal nome As String, ByVal 
     icone.Refresh
 End Sub
 
+' Guarda o índice ativo em Tag para reposicionar o marcador quando a janela mudar de tamanho.
 Public Sub DestacarMenu(ByVal formulario As Form, ByVal indice As Integer)
     Dim marcador As Label, referencia As VB.PictureBox
 

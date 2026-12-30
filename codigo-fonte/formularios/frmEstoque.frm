@@ -140,6 +140,8 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' A quantidade é sempre positiva. Entrada ou saída determina o sinal no banco,
+' e o motivo acompanha o movimento para conferência posterior.
 Private Sub cmdGravar_Click()
     Dim registros As ADODB.Recordset
 
@@ -178,6 +180,7 @@ Private Sub Form_Resize()
     End If
 End Sub
 
+' Atualiza a lista de produtos disponíveis para o ajuste conforme a pesquisa.
 Private Sub cmdPesquisar_Click()
     On Error GoTo Falha
 
@@ -192,6 +195,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Invalida a previsão até obter o saldo do produto selecionado.
 Private Sub cboProduto_Click()
     Dim registros As ADODB.Recordset
 
@@ -225,6 +229,8 @@ Private Sub txtQuantidade_Change()
     AtualizarPrevisao
 End Sub
 
+' Mostra o efeito da quantidade sem alterar o saldo gravado. Uma entrada incompleta
+' mantém a gravação desabilitada enquanto o operador digita.
 Private Sub AtualizarPrevisao()
     Dim previsto As Double
 

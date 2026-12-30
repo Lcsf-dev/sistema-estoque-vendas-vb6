@@ -1,6 +1,8 @@
 Attribute VB_Name = "modServicos"
 Option Explicit
 
+' A inclusão usa um comando próprio porque o identificador volta em @ServicoID
+' e o preço precisa de precisão e escala explícitas no ADO.
 Public Function InserirServico(ByVal nome As String, _
         ByVal descricao As String, ByVal preco As Currency, _
         ByVal duracaoMinutos As Variant) As Long
@@ -29,6 +31,7 @@ Public Function InserirServico(ByVal nome As String, _
     comando.Parameters.Append comando.CreateParameter( _
         "@Descricao", adVarWChar, adParamInput, 500, descricao)
 
+    ' A escala reserva duas das doze posições para centavos, conforme o decimal(12,2) do banco.
     Set parametroPreco = comando.CreateParameter( _
         "@Preco", adDecimal, adParamInput)
     parametroPreco.Precision = 12
@@ -46,6 +49,8 @@ Public Function InserirServico(ByVal nome As String, _
     comando.Execute , , adExecuteNoRecords
     InserirServico = CLng(comando.Parameters("@ServicoID").Value)
 
+' Sucesso e falha passam pela mesma liberação de recursos. O erro capturado antes
+' da limpeza é devolvido ao formulário para não ocultar a causa original.
 Finalizar:
     On Error Resume Next
     Set parametroPreco = Nothing

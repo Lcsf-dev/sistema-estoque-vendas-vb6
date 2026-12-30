@@ -190,6 +190,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' A lista guarda o identificador de cada fornecedor para não depender do nome ou da razão social.
 Private Sub Pesquisar()
     Dim registros As ADODB.Recordset
 
@@ -218,6 +219,8 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Só carrega os dados de contato e a versão do novo fornecedor após confirmar
+' o descarte de uma eventual edição em andamento.
 Private Sub lstRegistros_Click()
     Dim registros As ADODB.Recordset
 
@@ -252,6 +255,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Na inclusão, envia código zero. Na edição, a versão impede gravar sobre dados mais recentes.
 Private Sub cmdSalvar_Click()
     Dim registros As ADODB.Recordset
 
@@ -278,6 +282,8 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' A inativação mantém os vínculos existentes. O banco valida se o fornecedor
+' está ativo ao salvar um produto associado a ele.
 Private Sub cmdSituacao_Click()
     Dim registros As ADODB.Recordset
 
@@ -305,6 +311,7 @@ Falha:
     ExibirErro Err.Description
 End Sub
 
+' Descarta a identidade da edição anterior e define o estado inicial do formulário.
 Private Sub NovoRegistro()
     mCodigoRegistro = 0
     mVersaoRegistro = Null
